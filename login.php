@@ -10,7 +10,7 @@ if ($porInactividad && (usuarioActual() !== null || !empty($GLOBALS['sesion_inac
 }
 
 if (!$porInactividad && usuarioActual() !== null && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ' . (sedeActual() === null ? 'sede.php' : 'index.php'));
+    header('Location: ' . rutaPublica(sedeActual() === null ? 'sede.php' : 'index.php'));
     exit;
 }
 
@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $usuario = trim((string) ($_POST['usuario'] ?? ''));
     $resultado = AutenticacionControlador::entrar($_POST);
     if ($resultado['cuerpo']['ok'] ?? false) {
-        header('Location: sede.php');
+        header('Location: ' . rutaPublica('sede.php'));
         exit;
     }
     $error = $resultado['cuerpo']['mensaje'] ?? 'No se pudo entrar.';

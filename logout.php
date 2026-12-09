@@ -8,5 +8,5 @@ require __DIR__ . '/backend/controladores/AutenticacionControlador.php';
 iniciarSesion();
 AutenticacionControlador::salir(['csrf' => $_POST['csrf'] ?? null]);
 
-header('Location: login.php');
+header('Location: ' . rutaPublica('login.php'));
 exit;

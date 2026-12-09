@@ -183,6 +183,39 @@ document.addEventListener("keydown", (evento) => {
 });
 
 (function () {
+    const ruta = window.location.pathname;
+    const corte = ruta.lastIndexOf("/");
+    const carpeta = corte <= 0 ? "/" : ruta.slice(0, corte);
+    const clave = "cerrar-sesion:" + carpeta;
+
+    function irAlLogin() {
+        window.location.href = "login.php";
+    }
+
+    window.addEventListener("storage", (evento) => {
+        if (evento.key === clave) {
+            irAlLogin();
+        }
+    });
+
+    document.querySelectorAll("form[action='logout.php']").forEach((formulario) => {
+        formulario.addEventListener("submit", () => {
+            localStorage.setItem(clave, String(Date.now()));
+        });
+    });
+
+    window.setInterval(() => {
+        fetch("actividad.php?vigilar=1", { headers: { Accept: "application/json" }, credentials: "same-origin" })
+            .then((respuesta) => {
+                if (respuesta.status === 401) {
+                    irAlLogin();
+                }
+            })
+            .catch(() => {});
+    }, 15000);
+})();
+
+(function () {
     if (!document.body || !document.body.dataset.pantalla) {
         return;
     }

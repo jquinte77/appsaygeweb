@@ -4,7 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <meta name="csrf" content="<?= htmlspecialchars(tokenFormulario(), ENT_QUOTES, 'UTF-8') ?>">
-    <title>Practica PHP y SQL Server</title>
+    <?php
+    $nombreEmpresa = (isset($empresa) && is_string($empresa)) ? $empresa : '';
+    if ($nombreEmpresa === '') {
+        $conexionEmpresa = conectarSqlServer();
+        if ($conexionEmpresa['ok']) {
+            $nombreEmpresa = nombreDeEmpresaVisible($conexionEmpresa['conexion']);
+        }
+    }
+    $tituloPestana = $nombreEmpresa !== '' ? $nombreEmpresa : 'Entrar';
+    ?>
+    <title><?= htmlspecialchars($tituloPestana, ENT_QUOTES, 'UTF-8') ?></title>
     <script>
       (() => {
         const root = document.documentElement;
@@ -294,16 +304,7 @@
             <div class="sidebar-brand">
                 <a href="index.php" class="brand-link">
                     <img src="frontend/vendor/adminlte/img/AdminLTELogo.png" alt="" class="brand-image opacity-75 shadow">
-                    <span class="brand-text fw-light"><?php
-                        if (!isset($empresa) || $empresa === '') {
-                            $empresa = '';
-                            $conexionEmpresa = conectarSqlServer();
-                            if ($conexionEmpresa['ok']) {
-                                $empresa = nombreDeEmpresaVisible($conexionEmpresa['conexion']);
-                            }
-                        }
-                        echo htmlspecialchars($empresa !== '' ? $empresa : 'Practica', ENT_QUOTES, 'UTF-8');
-                    ?></span>
+                    <span class="brand-text fw-light"><?= htmlspecialchars($nombreEmpresa !== '' ? $nombreEmpresa : 'Entrar', ENT_QUOTES, 'UTF-8') ?></span>
                 </a>
             </div>
             <div class="sidebar-wrapper">
@@ -411,7 +412,7 @@
         }
       });
     </script>
-    <script src="frontend/js/app.js?v=13"></script>
+    <script src="frontend/js/app.js?v=14"></script>
     <script src="frontend/js/fecha.js?v=2"></script>
 </body>
 </html>

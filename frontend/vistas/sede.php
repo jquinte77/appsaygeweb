@@ -73,5 +73,6 @@
     </div>
     <script src="frontend/vendor/adminlte/js/adminlte.min.js"></script>
     <script src="frontend/js/sedes.js"></script>
+    <script src="frontend/js/app.js?v=14"></script>
 </body>
 </html>

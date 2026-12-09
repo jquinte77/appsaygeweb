@@ -3,15 +3,32 @@
 const MINUTOS_INACTIVIDAD = 10;
 const SEGUNDOS_ESPERA_SESION = 5;
 
+function carpetaPublica(): string
+{
+    $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $carpeta = str_replace('\\', '/', dirname($script));
+    if (str_ends_with($carpeta, '/api') || str_ends_with($carpeta, '/backend')) {
+        $carpeta = str_replace('\\', '/', dirname($carpeta));
+    }
+    $carpeta = rtrim($carpeta, '/');
+    if ($carpeta === '' || $carpeta === '.' || $carpeta === '/') {
+        return '';
+    }
+
+    return $carpeta;
+}
+
 function iniciarSesion(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
     }
 
+    $carpeta = carpetaPublica();
+    session_name('APPSAYGEWEB');
     session_set_cookie_params([
         'lifetime' => 0,
-        'path' => '/',
+        'path' => $carpeta === '' ? '/' : $carpeta,
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -65,11 +82,69 @@ function tokenValido(?string $token): bool
         && hash_equals($_SESSION['csrf'], $token);
 }
 
-function usuarioActual(): ?array
+function archivoMarcaSesion(int $id): string
+{
+    $ambito = carpetaPublica();
+    if ($ambito === '') {
+        $ambito = '/';
+    }
+    $directorio = rtrim(sys_get_temp_dir(), '\\/') . DIRECTORY_SEPARATOR . 'appsaygeweb-sesiones';
+    if (!is_dir($directorio)) {
+        mkdir($directorio, 0700, true);
+    }
+
+    return $directorio . DIRECTORY_SEPARATOR . hash('sha256', $ambito . "\n" . $id) . '.txt';
+}
+
+function leerMarcaSesion(int $id): string
+{
+    $archivo = archivoMarcaSesion($id);
+    if (!is_file($archivo)) {
+        return '';
+    }
+
+    return trim((string) file_get_contents($archivo));
+}
+
+function guardarMarcaSesion(int $id, string $marca): void
+{
+    file_put_contents(archivoMarcaSesion($id), $marca, LOCK_EX);
+}
+
+function marcaSesionVigente(int $id): string
+{
+    $marca = leerMarcaSesion($id);
+    if ($marca !== '') {
+        return $marca;
+    }
+    $marca = bin2hex(random_bytes(16));
+    guardarMarcaSesion($id, $marca);
+
+    return $marca;
+}
+
+function cerrarOtrasSesiones(int $id): void
+{
+    guardarMarcaSesion($id, bin2hex(random_bytes(16)));
+}
+
+function usuarioActual(bool $renovar = true): ?array
 {
     iniciarSesion();
     $usuario = $_SESSION['usuario'] ?? null;
     if (!is_array($usuario)) {
+        return null;
+    }
+    $id = (int) ($usuario['id'] ?? 0);
+    $vigente = $id > 0 ? marcaSesionVigente($id) : '';
+    $marca = (string) ($_SESSION['marca'] ?? '');
+    if ($id > 0 && $marca === '') {
+        $_SESSION['marca'] = $vigente;
+        $marca = $vigente;
+    }
+    if ($id <= 0 || $vigente === '' || !hash_equals($vigente, $marca)) {
+        cerrarSesion();
+
         return null;
     }
     $ultima = (int) ($_SESSION['actividad'] ?? 0);
@@ -84,7 +159,9 @@ function usuarioActual(): ?array
 
         return null;
     }
-    $_SESSION['actividad'] = time();
+    if ($renovar) {
+        $_SESSION['actividad'] = time();
+    }
 
     return $usuario;
 }
@@ -101,6 +178,17 @@ function recordarUsuario(array $fila): void
             : (string) $fila['vUsuario'],
     ];
     $_SESSION['actividad'] = time();
+    $_SESSION['marca'] = marcaSesionVigente((int) $fila['siCodUsu']);
+}
+
+function rutaPublica(string $destino): string
+{
+    $carpeta = carpetaPublica();
+    if ($carpeta === '') {
+        return $destino;
+    }
+
+    return $carpeta . '/' . ltrim($destino, '/');
 }
 
 function exigirLogin(): array
@@ -122,7 +210,7 @@ function exigirLogin(): array
         exit;
     }
 
-    header('Location: login.php' . ($inactiva ? '?inactivo=1' : ''));
+    header('Location: ' . rutaPublica('login.php' . ($inactiva ? '?inactivo=1' : '')));
     exit;
 }
 

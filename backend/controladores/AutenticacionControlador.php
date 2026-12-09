@@ -59,6 +59,10 @@ class AutenticacionControlador
             return respuestaError('La sesion del formulario caduco. Vuelve a intentarlo.', 419);
         }
 
+        $usuario = usuarioActual(false);
+        if ($usuario !== null) {
+            cerrarOtrasSesiones((int) $usuario['id']);
+        }
         cerrarSesion();
 
         return respuestaOk(['mensaje' => 'Sesion cerrada.']);

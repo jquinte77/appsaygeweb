@@ -2,7 +2,7 @@
 
 require __DIR__ . '/backend/cargar.php';
 
-$usuario = usuarioActual();
+$usuario = usuarioActual(($_GET['vigilar'] ?? '') !== '1');
 header('Content-Type: application/json; charset=utf-8');
 if ($usuario === null) {
     http_response_code(401);
