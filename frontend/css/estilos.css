@@ -1,0 +1,93 @@
+:root {
+    --fondo: #f4f1ea;
+    --tinta: #1c1915;
+    --papel: #fffdf8;
+    --linea: #e4dccf;
+    --acento: #0f6e56;
+    --aviso: #8a4b08;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    color: var(--tinta);
+    background: var(--fondo);
+}
+
+.pagina {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+}
+
+h1 {
+    margin: 0 0 8px;
+    font-size: 1.8rem;
+}
+
+.intro {
+    margin: 0 0 24px;
+    line-height: 1.5;
+}
+
+.estado {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--papel);
+    border: 1px solid var(--linea);
+}
+
+.estado.ok {
+    border-color: var(--acento);
+}
+
+.estado.error {
+    border-color: var(--aviso);
+}
+
+.rejilla {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.tarjeta {
+    background: var(--papel);
+    border: 1px solid var(--linea);
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.tarjeta h2 {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+}
+
+.tarjeta code,
+.lista code {
+    font-family: Consolas, monospace;
+    font-size: 0.92rem;
+}
+
+ul {
+    margin: 0;
+    padding-left: 18px;
+    line-height: 1.6;
+}
+
+.version {
+    white-space: pre-wrap;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+    .rejilla {
+        grid-template-columns: 1fr;
+    }
+}
