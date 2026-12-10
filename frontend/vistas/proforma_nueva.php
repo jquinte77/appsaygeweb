@@ -2,6 +2,8 @@
 $datos = $formularioProforma['datos'];
 $errores = $formularioProforma['errores'];
 $series = $formularioProforma['series'] ?? [];
+$condiciones = $formularioProforma['condiciones'] ?? [];
+$operaciones = $formularioProforma['operaciones'] ?? [];
 $sucursalSerie = (int) ($formularioProforma['sucursalId'] ?? ($sedeSesion['id'] ?? 0));
 $claseSerie = (int) ($formularioProforma['clase'] ?? 0);
 $tipoSerie = (int) ($formularioProforma['tipo'] ?? 0);
@@ -9,25 +11,15 @@ $regresoDocumento = 'pagina.php?opcion=' . rawurlencode($opcionActual) . '&accio
 $correlativo = '';
 foreach ($series as $item) {
     if ($item['serie'] === ($datos['serie'] ?? '')) {
-        $correlativo = number_format((int) $item['correlativo'], 0, '.', ',');
+        $correlativo = (string) (int) $item['correlativo'];
         break;
     }
-}
-$serieActual = null;
-foreach ($series as $item) {
-    if ($item['serie'] === ($datos['serie'] ?? '')) {
-        $serieActual = $item;
-        break;
-    }
-}
-if ($serieActual === null && $series !== []) {
-    $serieActual = $series[0];
 }
 ?>
 <div class="container-fluid">
-    <div class="card card-outline card-primary ficha-compacta">
+    <div class="card card-outline card-primary ficha-compacta" data-confirmar-salida="1">
         <div class="card-header">
-            <h3 class="card-title">Nuevo <?= htmlspecialchars($opcion['nombre'] ?? 'Proforma', ENT_QUOTES, 'UTF-8') ?></h3>
+            <h3 class="card-title titulo-nuevo">Nuevo <?= htmlspecialchars($opcion['nombre'] ?? 'Proforma', ENT_QUOTES, 'UTF-8') ?></h3>
         </div>
         <div class="card-body">
             <?php if ($errores !== []): ?>
@@ -50,12 +42,21 @@ if ($serieActual === null && $series !== []) {
                 </div>
             <?php endif; ?>
             <h4 class="fs-6 mb-2">Cabecera</h4>
-            <div class="row g-2">
+            <div class="row g-2 align-items-end">
+                <?php if (($opcion['tipo'] ?? '') === 'ventas'): ?>
+                    <div class="col-md-auto">
+                        <label class="form-label" for="ruc-cliente">RUC</label>
+                        <div class="input-group input-group-sm" style="width: 9.5rem">
+                            <input class="form-control" id="ruc-cliente" maxlength="11" inputmode="numeric" autocomplete="off" autofocus>
+                            <button type="button" class="btn btn-outline-secondary" id="buscar-ruc" title="Consultar RUC" aria-label="Consultar RUC"><i class="bi bi-search" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+                <?php endif; ?>
                 <div class="col-md-auto">
                     <label class="form-label" for="serie">Serie</label>
                     <select class="form-select form-select-sm" id="serie">
                         <?php foreach ($series as $item): ?>
-                            <option value="<?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?>" data-correlativo="<?= htmlspecialchars(number_format((int) $item['correlativo'], 0, '.', ','), ENT_QUOTES, 'UTF-8') ?>" data-movimiento="<?= (int) $item['movimiento'] ?>"<?= $item['serie'] === ($datos['serie'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <option value="<?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?>" data-correlativo="<?= (int) $item['correlativo'] ?>" data-movimiento="<?= (int) $item['movimiento'] ?>"<?= $item['serie'] === ($datos['serie'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -63,20 +64,6 @@ if ($serieActual === null && $series !== []) {
                     <label class="form-label text-nowrap" for="correlativo">Correlativo</label>
                     <input class="form-control form-control-sm text-end" id="correlativo" style="width: 4.5rem" value="<?= htmlspecialchars($correlativo, ENT_QUOTES, 'UTF-8') ?>" readonly>
                 </div>
-                <?php if ($serieActual !== null): ?>
-                    <?php
-                    $modificarSerie = 'pagina.php?opcion=0901&accion=editar'
-                        . '&sucursal=' . $sucursalSerie
-                        . '&clase=' . $claseSerie
-                        . '&tipo=' . $tipoSerie
-                        . '&serie=' . rawurlencode($serieActual['serie'])
-                        . '&movimiento=' . (int) $serieActual['movimiento']
-                        . '&volver=' . rawurlencode($regresoDocumento);
-                    ?>
-                    <div class="col-md-auto d-flex align-items-end">
-                        <a class="btn btn-outline-primary btn-sm" id="modificar-serie" data-base="<?= htmlspecialchars('pagina.php?opcion=0901&accion=editar&sucursal=' . $sucursalSerie . '&clase=' . $claseSerie . '&tipo=' . $tipoSerie . '&volver=' . rawurlencode($regresoDocumento), ENT_QUOTES, 'UTF-8') ?>" href="<?= htmlspecialchars($modificarSerie, ENT_QUOTES, 'UTF-8') ?>"><i class="bi bi-pencil" aria-hidden="true"></i> Modificar</a>
-                    </div>
-                <?php endif; ?>
                 <div class="col-md-auto">
                     <label class="form-label" for="fecha">Fecha</label>
                     <div class="input-group input-group-sm fecha-campo">
@@ -85,7 +72,53 @@ if ($serieActual === null && $series !== []) {
                         <div class="fecha-panel" data-fecha="panel" hidden></div>
                     </div>
                 </div>
+                <div class="col-md-auto">
+                    <label class="form-label" for="condicion">Condicion</label>
+                    <select class="form-select form-select-sm" id="condicion">
+                        <?php foreach ($condiciones as $condicion): ?>
+                            <option value="<?= htmlspecialchars($condicion['codigo'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($condicion['nombre'], ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-auto">
+                    <label class="form-label" for="dias">Dias</label>
+                    <input class="form-control form-control-sm text-end" id="dias" name="dias" maxlength="3" inputmode="numeric" autocomplete="off" style="width: 3.25rem">
+                </div>
+                <div class="col-md-auto">
+                    <label class="form-label" for="tipo-operacion">Tipo de operacion</label>
+                    <select class="form-select form-select-sm" id="tipo-operacion">
+                        <?php foreach ($operaciones as $operacion): ?>
+                            <option value="<?= htmlspecialchars($operacion['codigo'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($operacion['nombre'], ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
             </div>
+            <?php if (($opcion['tipo'] ?? '') === 'ventas'): ?>
+                <div class="row g-2 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label" for="razon-social">Razon social</label>
+                        <input class="form-control form-control-sm" id="razon-social" maxlength="100" readonly>
+                    </div>
+                </div>
+            <?php endif; ?>
+            <?php if (($opcion['tipo'] ?? '') === 'ventas'): ?>
+                <p id="cliente-aviso" class="text-danger small mt-1 mb-0" role="status"></p>
+                <div class="modal fade" id="confirmar-registrar" tabindex="-1" data-bs-focus="false" aria-hidden="true" aria-labelledby="confirmar-registrar-titulo">
+                    <div class="modal-dialog modal-dialog-centered modal-sm">
+                        <div class="modal-content">
+                            <div class="modal-body text-center pt-4 pb-2">
+                                <i class="bi bi-person-plus text-primary fs-1" aria-hidden="true"></i>
+                                <h5 class="mt-2 mb-2" id="confirmar-registrar-titulo">Registrar cliente</h5>
+                                <p class="mb-0">Este RUC no esta registrado. ¿Desea registrarlo?</p>
+                            </div>
+                            <div class="modal-footer justify-content-center">
+                                <button type="button" class="btn btn-primary btn-sm" id="registrar-si">Registrar</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php
             $cuerpoEditable = true;
             $cuerpoLineas = [];
@@ -109,18 +142,117 @@ if ($serieActual === null && $series !== []) {
 (function () {
     var serie = document.getElementById("serie");
     var correlativo = document.getElementById("correlativo");
-    var modificarSerie = document.getElementById("modificar-serie");
     if (!serie || !correlativo) {
         return;
     }
     serie.addEventListener("change", function () {
         var opcion = serie.options[serie.selectedIndex];
         correlativo.value = opcion ? (opcion.getAttribute("data-correlativo") || "") : "";
-        if (modificarSerie && opcion) {
-            modificarSerie.href = modificarSerie.getAttribute("data-base")
-                + "&serie=" + encodeURIComponent(opcion.value)
-                + "&movimiento=" + encodeURIComponent(opcion.getAttribute("data-movimiento") || "0");
-        }
     });
+})();
+(function () {
+    var ruc = document.getElementById("ruc-cliente");
+    var buscar = document.getElementById("buscar-ruc");
+    var aviso = document.getElementById("cliente-aviso");
+    var razon = document.getElementById("razon-social");
+    if (!ruc || !buscar || !aviso || !razon) {
+        return;
+    }
+    var opcion = <?= json_encode($opcionActual, JSON_UNESCAPED_UNICODE) ?>;
+    var modalNodo = document.getElementById("confirmar-registrar");
+    var registrar = document.getElementById("registrar-si");
+    var modal = null;
+    var pendiente = null;
+    if (modalNodo) {
+        document.body.appendChild(modalNodo);
+    }
+    function abrirFicha() {
+        if (!pendiente || !pendiente.ficha) {
+            return;
+        }
+        var numero = ruc.value.replace(/\D/g, "");
+        var regreso = "pagina.php?opcion=" + encodeURIComponent(opcion)
+            + "&accion=nuevo&ruc=" + encodeURIComponent(numero);
+        window.location.href = "pagina.php?opcion=" + encodeURIComponent(pendiente.ficha)
+            + "&accion=nuevo&documento=" + encodeURIComponent(numero)
+            + "&volver=" + encodeURIComponent(regreso);
+    }
+    if (registrar) {
+        registrar.addEventListener("click", abrirFicha);
+    }
+    function mostrarCliente(cliente) {
+        razon.value = cliente.nombre || "";
+    }
+    function consultarRuc(alVolver) {
+        var numero = ruc.value.replace(/\D/g, "");
+        ruc.value = numero;
+        aviso.textContent = "";
+        razon.value = "";
+        if (!/^\d{11}$/.test(numero)) {
+            aviso.textContent = "El RUC debe tener 11 digitos.";
+            ruc.focus();
+            return;
+        }
+        buscar.disabled = true;
+        var url = "pagina.php?opcion=" + encodeURIComponent(opcion)
+            + "&accion=consultar-cliente&numero=" + encodeURIComponent(numero);
+        fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+            .then(function (respuesta) { return respuesta.json(); })
+            .then(function (datos) {
+                if (!datos.ok) {
+                    aviso.textContent = datos.mensaje || "No se pudo consultar el RUC.";
+                    return;
+                }
+                if (datos.encontrado && datos.cliente) {
+                    mostrarCliente(datos.cliente);
+                    if (!alVolver) {
+                        var serie = document.getElementById("serie");
+                        if (serie) {
+                            serie.focus();
+                        }
+                    }
+                    return;
+                }
+                if (alVolver) {
+                    aviso.textContent = "Este RUC no esta registrado.";
+                    return;
+                }
+                if (!datos.ficha) {
+                    aviso.textContent = "No hay una ficha de clientes en el menu.";
+                    return;
+                }
+                pendiente = datos;
+                if (!modal && typeof bootstrap !== "undefined") {
+                    modal = bootstrap.Modal.getOrCreateInstance(modalNodo, { focus: false });
+                }
+                if (!modal) {
+                    aviso.textContent = "No se pudo pedir la confirmacion.";
+                    return;
+                }
+                modal.show();
+            })
+            .catch(function () {
+                aviso.textContent = "No se pudo consultar el RUC.";
+            })
+            .finally(function () {
+                buscar.disabled = false;
+            });
+    }
+    buscar.addEventListener("click", function () {
+        consultarRuc(false);
+    });
+    ruc.addEventListener("keydown", function (evento) {
+        if (evento.key !== "Enter") {
+            return;
+        }
+        evento.preventDefault();
+        consultarRuc(false);
+    });
+    ruc.focus();
+    var rucInicial = new URLSearchParams(window.location.search).get("ruc") || "";
+    if (/^\d{11}$/.test(rucInicial)) {
+        ruc.value = rucInicial;
+        consultarRuc(true);
+    }
 })();
 </script>

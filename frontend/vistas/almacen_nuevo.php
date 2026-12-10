@@ -23,7 +23,7 @@ $lineas = $datos['lineas'] ?? [lineaEnBlancoIngreso()];
         <div class="card-header">
             <h3 class="card-title"><?= htmlspecialchars(($esEdicion ? 'Modificar ' : 'Nuevo ') . ($opcion['nombre'] ?? 'ingreso'), ENT_QUOTES, 'UTF-8') ?></h3>
         </div>
-        <form method="post" action="pagina.php" autocomplete="off" id="ingreso" data-documento="1" data-opcion="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>">
+        <form method="post" action="pagina.php" autocomplete="off" id="ingreso" data-documento="1" data-confirmar-salida="1" data-opcion="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="opcion" value="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="accion" value="guardar">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars(tokenFormulario(), ENT_QUOTES, 'UTF-8') ?>">

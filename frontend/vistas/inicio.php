@@ -35,6 +35,7 @@
         root.style.colorScheme = tema;
       })();
     </script>
+    <link rel="stylesheet" href="frontend/css/espera.css?v=1">
     <link rel="stylesheet" href="frontend/vendor/overlayscrollbars/overlayscrollbars.min.css">
     <link rel="stylesheet" href="frontend/vendor/bootstrap-icons/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="frontend/vendor/adminlte/css/adminlte.min.css">
@@ -71,6 +72,12 @@
             padding: 0.45rem 0.75rem;
         }
         .filtros-compactos .form-label,
+        .ficha-compacta .titulo-nuevo {
+            font-size: 0.95rem;
+            font-weight: 600;
+            line-height: 1.1;
+            margin-bottom: 0;
+        }
         .ficha-compacta .form-label {
             margin-bottom: 0.1rem;
             line-height: 1.1;
@@ -215,6 +222,7 @@
     </style>
 </head>
 <body class="layout-fixed sidebar-expand-lg sidebar-collapse bg-body-tertiary" data-pantalla="<?= htmlspecialchars($pantalla, ENT_QUOTES, 'UTF-8') ?>" data-inactividad="<?= (int) MINUTOS_INACTIVIDAD ?>">
+    <?php require __DIR__ . '/parciales/espera.php'; ?>
     <div class="app-wrapper">
         <nav class="app-header navbar navbar-expand bg-body">
             <div class="container-fluid">
@@ -370,12 +378,12 @@
             <div class="modal-content">
                 <div class="modal-body text-center pt-4 pb-2">
                     <i class="bi bi-exclamation-triangle text-warning fs-1" aria-hidden="true"></i>
-                    <h5 class="mt-2 mb-2" id="confirmar-guardar-titulo">Guardar cambios</h5>
-                    <p class="mb-0">¿Desea guardar los cambios?</p>
+                    <h5 class="mt-2 mb-2" id="confirmar-guardar-titulo">Salir del documento</h5>
+                    <p class="mb-0">¿Desea guardar los datos o salir y perderlos?</p>
                 </div>
                 <div class="modal-footer justify-content-center">
                     <button type="button" class="btn btn-primary btn-sm" id="confirmar-guardar-si">Guardar</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="confirmar-guardar-no">No guardar</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="confirmar-guardar-no">Salir sin guardar</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                 </div>
             </div>
@@ -412,7 +420,8 @@
         }
       });
     </script>
-    <script src="frontend/js/app.js?v=14"></script>
+    <script src="frontend/js/app.js?v=16"></script>
+    <script src="frontend/js/espera.js?v=2"></script>
     <script src="frontend/js/fecha.js?v=2"></script>
 </body>
 </html>

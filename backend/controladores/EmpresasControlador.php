@@ -2,6 +2,19 @@
 
 class EmpresasControlador
 {
+    public static function consultarRuc(string $numero): array
+    {
+        $numero = preg_replace('/\s+/', '', $numero) ?? '';
+        $consulta = consultarRucPublico($numero);
+        if (!($consulta['ok'] ?? false)) {
+            return respuestaError((string) ($consulta['mensaje'] ?? 'No se pudo consultar el RUC.'), 422);
+        }
+
+        unset($consulta['ok']);
+
+        return respuestaOk($consulta);
+    }
+
     public static function listar(array $consulta): array
     {
         return conBase(function ($conexion) use ($consulta): array {

@@ -4,12 +4,15 @@ require __DIR__ . '/backend/cargar.php';
 
 iniciarSesion();
 
-$porInactividad = ($_GET['inactivo'] ?? '') === '1' && $_SERVER['REQUEST_METHOD'] !== 'POST';
-if ($porInactividad && (usuarioActual() !== null || !empty($GLOBALS['sesion_inactiva']))) {
+if (($_GET['inactivo'] ?? '') === '1' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     cerrarSesion();
+    iniciarSesion();
+    $_SESSION['aviso_login'] = 'La sesion se cerro por inactividad.';
+    header('Location: ' . rutaPublica('login.php'));
+    exit;
 }
 
-if (!$porInactividad && usuarioActual() !== null && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && usuarioActual() !== null) {
     header('Location: ' . rutaPublica(sedeActual() === null ? 'sede.php' : 'index.php'));
     exit;
 }
@@ -32,8 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $error = $resultado['cuerpo']['mensaje'] ?? 'No se pudo entrar.';
 }
 
-if ($error === '' && ($porInactividad || !empty($GLOBALS['sesion_inactiva']))) {
-    $error = 'La sesion se cerro por inactividad.';
+if ($error === '' && !empty($_SESSION['aviso_login'])) {
+    $error = (string) $_SESSION['aviso_login'];
+    unset($_SESSION['aviso_login']);
 }
 
 require __DIR__ . '/frontend/vistas/login.php';

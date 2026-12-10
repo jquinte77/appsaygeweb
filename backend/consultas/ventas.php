@@ -259,10 +259,11 @@ function buscarVenta($conexion, string $id, string $tipo, int $sucursal): ?array
 function lineasDeVenta($conexion, string $id): array
 {
     $sql = 'SELECT i.vCodItV, i.iItems, i.iCodArt, i.iCodUnd, i.nCantid, i.nPrecio, i.nSubTot, i.nValIGV,
-                   i.bGratis, i.vReferencia, i.vObservacion, a.vCodAlt, a.vDescri, a.cTipArt, u.vDescri AS unidad
+                   i.bGratis, ex.vRefere, ex.vObserv, a.vCodAlt, a.vDescri, a.cTipArt, u.vDescri AS unidad
             FROM DVItem i
             LEFT JOIN ARDetArt a ON a.iCodArt = i.iCodArt
             LEFT JOIN SGUnidad u ON u.iCodUnd = i.iCodUnd AND u.iCodArt = i.iCodArt
+            LEFT JOIN ExtraItem ex ON ex.iCodDoc = i.vCodDV AND ex.siItem = i.iItems
             WHERE i.vCodItV >= ? AND i.vCodItV < ? AND i.vCodDV = ?
             ORDER BY i.iItems, i.vCodItV';
     $resultado = sqlsrv_query($conexion, $sql, [$id, $id . 'Z', $id]);
@@ -285,8 +286,8 @@ function lineasDeVenta($conexion, string $id): array
             'precio' => (float) ($fila['nPrecio'] ?? 0),
             'importe' => $importe,
             'gratis' => (int) ($fila['bGratis'] ?? 0) === 1,
-            'referencia' => trim((string) ($fila['vReferencia'] ?? '')),
-            'observacion' => str_replace("\r\n", "\n", (string) ($fila['vObservacion'] ?? '')),
+            'referencia' => trim((string) ($fila['vRefere'] ?? '')),
+            'observacion' => str_replace("\r\n", "\n", (string) ($fila['vObserv'] ?? '')),
         ];
     }
     sqlsrv_free_stmt($resultado);
@@ -553,6 +554,181 @@ function cambiarTextoDeVenta($conexion, string $documento, string $linea, string
     }
 
     return $valor;
+}
+
+function buscarClientePorDocumento($conexion, string $documento): ?array
+{
+    $sql = 'SELECT TOP 1 iCodPer, vDocIDE, vRznScl, vApePat, vApeMat, vNombre, vTelfns, vEmail
+            FROM PEMaePer
+            WHERE vDocIDE = ? AND CAST(bActivo AS int) = 1
+            ORDER BY iCodPer';
+    $resultado = sqlsrv_query($conexion, $sql, [parametroVarchar($documento, 15)]);
+    if ($resultado === false) {
+        return null;
+    }
+    $fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC);
+    sqlsrv_free_stmt($resultado);
+    if ($fila === null || $fila === false) {
+        return ['encontrado' => false, 'cliente' => null];
+    }
+
+    $razon = trim((string) ($fila['vRznScl'] ?? ''));
+    $persona = trim(implode(' ', array_filter([
+        trim((string) ($fila['vApePat'] ?? '')),
+        trim((string) ($fila['vApeMat'] ?? '')),
+        trim((string) ($fila['vNombre'] ?? '')),
+    ], static fn (string $parte): bool => $parte !== '')));
+    $direccion = '';
+    $domicilios = listarDomicilios($conexion, (int) $fila['iCodPer']);
+    foreach ($domicilios as $domicilio) {
+        if (!$domicilio['activo']) {
+            continue;
+        }
+        $direccion = trim(implode(' ', array_filter([
+            $domicilio['descripcion'],
+            $domicilio['numero'],
+            $domicilio['interior'],
+        ], static fn (string $parte): bool => $parte !== '')));
+        break;
+    }
+
+    return [
+        'encontrado' => true,
+        'cliente' => [
+            'documento' => trim((string) ($fila['vDocIDE'] ?? '')),
+            'nombre' => $razon !== '' ? $razon : $persona,
+            'telefono' => trim((string) ($fila['vTelfns'] ?? '')),
+            'correo' => trim((string) ($fila['vEmail'] ?? '')),
+            'direccion' => $direccion,
+        ],
+    ];
+}
+
+function opcionDeFichaCliente($conexion): string
+{
+    $sql = "SELECT TOP 1 IDOpcionMenu
+            FROM OpcionesMenu
+            WHERE Usuario = 'ROOT'
+              AND FrmShowWebMVC = 'Registro/Persona'
+              AND CAST(bWeb AS int) = 1
+              AND CAST(bActivo AS int) = 1
+            ORDER BY CASE WHEN NombreOpcionMenu LIKE '%Cliente%' THEN 0 ELSE 1 END, IDOpcionMenu";
+    $resultado = sqlsrv_query($conexion, $sql);
+    if ($resultado === false) {
+        return '';
+    }
+    $fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC);
+    sqlsrv_free_stmt($resultado);
+    if ($fila === null || $fila === false) {
+        return '';
+    }
+
+    return trim((string) ($fila['IDOpcionMenu'] ?? ''));
+}
+
+function tiposDeOperacion($conexion): array
+{
+    $sql = "SELECT Codigo, Descripcion
+            FROM CatalogoSunat
+            WHERE Catalogo = '51' AND bActivo = 1 AND Codigo <> ''
+            ORDER BY Codigo";
+    $resultado = sqlsrv_query($conexion, $sql);
+    if ($resultado === false) {
+        return [];
+    }
+    $tipos = [];
+    while ($fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC)) {
+        $codigo = trim((string) ($fila['Codigo'] ?? ''));
+        if ($codigo === '') {
+            continue;
+        }
+        $tipos[] = [
+            'codigo' => $codigo,
+            'nombre' => trim((string) ($fila['Descripcion'] ?? '')),
+        ];
+    }
+    sqlsrv_free_stmt($resultado);
+
+    return $tipos;
+}
+
+function buscarProductosDeDocumento($conexion, string $texto, int $sucursal): array
+{
+    $texto = trim($texto);
+    if (strlen($texto) > 40) {
+        $texto = substr($texto, 0, 40);
+    }
+    $where = 'WHERE CAST(a.bActivo AS int) = 1 AND u.iCodUnd IS NOT NULL';
+    $parametros = [$sucursal, $sucursal];
+    if ($texto !== '') {
+        $like = '%' . str_replace(['[', '%', '_'], ['[[]', '[%]', '[_]'], $texto) . '%';
+        $where .= ' AND (a.vCodAlt LIKE ? OR a.vDescri LIKE ?)';
+        $parametros[] = $like;
+        $parametros[] = $like;
+    }
+    $sql = 'SELECT TOP 40 a.iCodArt, a.vCodAlt, a.vDescri, a.cTipArt, u.iCodUnd, u.vDescri AS unidad,
+                   ISNULL(s.nStkAct, 0) AS stock, ISNULL(p.nPrec01, 0) AS precio
+            FROM ARDetArt a
+            OUTER APPLY (
+                SELECT TOP 1 pu.iCodUnd, pu.vDescri
+                FROM SGUnidad pu
+                WHERE pu.iCodArt = a.iCodArt
+                ORDER BY CASE WHEN pu.bDefect = 1 THEN 0 ELSE 1 END, pu.nEquiva, pu.iCodUnd
+            ) u
+            LEFT JOIN SGStkArt s ON s.iCodArt = a.iCodArt AND s.siCodSuc = ?
+            LEFT JOIN SGPrecio p ON p.iCodUnd = u.iCodUnd AND p.siCodSuc = ?
+            ' . $where . '
+            ORDER BY a.vDescri, a.iCodArt';
+    $resultado = sqlsrv_query($conexion, $sql, $parametros);
+    if ($resultado === false) {
+        $errores = sqlsrv_errors(SQLSRV_ERR_ERRORS);
+        return [
+            'ok' => false,
+            'mensaje' => trim((string) ($errores[0]['message'] ?? 'No se pudo buscar los productos.')),
+        ];
+    }
+    $filas = [];
+    while ($fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC)) {
+        $filas[] = [
+            'id' => (int) $fila['iCodArt'],
+            'codigo' => trim((string) ($fila['vCodAlt'] ?? '')),
+            'descripcion' => trim((string) ($fila['vDescri'] ?? '')),
+            'tipo' => trim((string) ($fila['cTipArt'] ?? '')),
+            'unidadId' => (int) ($fila['iCodUnd'] ?? 0),
+            'unidad' => trim((string) ($fila['unidad'] ?? '')),
+            'stock' => (float) ($fila['stock'] ?? 0),
+            'precio' => (float) ($fila['precio'] ?? 0),
+        ];
+    }
+    sqlsrv_free_stmt($resultado);
+
+    return ['ok' => true, 'productos' => $filas];
+}
+
+function condicionesDeDocumento($conexion): array
+{
+    $sql = "SELECT vCodAlt, vDescri
+            FROM SGTipVar
+            WHERE vParent = 'ConDoc' AND vModifi = 1 AND vValido = 'General'
+            ORDER BY vCodAlt";
+    $resultado = sqlsrv_query($conexion, $sql);
+    if ($resultado === false) {
+        return [];
+    }
+    $condiciones = [];
+    while ($fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC)) {
+        $codigo = trim((string) ($fila['vCodAlt'] ?? ''));
+        if ($codigo === '') {
+            continue;
+        }
+        $condiciones[] = [
+            'codigo' => $codigo,
+            'nombre' => trim((string) ($fila['vDescri'] ?? '')),
+        ];
+    }
+    sqlsrv_free_stmt($resultado);
+
+    return $condiciones;
 }
 
 function urlListadoVenta(string $opcion, int $pagina, array $filtros): string

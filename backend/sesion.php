@@ -3,6 +3,10 @@
 const MINUTOS_INACTIVIDAD = 10;
 const SEGUNDOS_ESPERA_SESION = 5;
 
+if (ob_get_level() < 2) {
+    ob_start();
+}
+
 function carpetaPublica(): string
 {
     $script = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
@@ -20,7 +24,7 @@ function carpetaPublica(): string
 
 function iniciarSesion(): void
 {
-    if (session_status() === PHP_SESSION_ACTIVE) {
+    if (session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
         return;
     }
 
@@ -55,6 +59,10 @@ register_shutdown_function(static function (): void {
         return;
     }
     if (session_status() === PHP_SESSION_ACTIVE || $GLOBALS['sesion_foto'] == ($_SESSION ?? [])) {
+        return;
+    }
+
+    if (headers_sent()) {
         return;
     }
 
@@ -371,15 +379,14 @@ function cerrarSesion(): void
 
     if (ini_get('session.use_cookies')) {
         $parametros = session_get_cookie_params();
-        setcookie(
-            session_name(),
-            '',
-            time() - 42000,
-            $parametros['path'],
-            $parametros['domain'] ?? '',
-            $parametros['secure'],
-            $parametros['httponly']
-        );
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => ($parametros['path'] ?? '') !== '' ? $parametros['path'] : '/',
+            'domain' => $parametros['domain'] ?? '',
+            'secure' => (bool) ($parametros['secure'] ?? false),
+            'httponly' => (bool) ($parametros['httponly'] ?? true),
+            'samesite' => $parametros['samesite'] ?? 'Lax',
+        ]);
     }
 
     session_destroy();

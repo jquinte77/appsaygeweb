@@ -3,6 +3,10 @@ $datos = $formularioPersona['datos'];
 $errores = $formularioPersona['errores'];
 $idPersona = (int) ($formularioPersona['id'] ?? 0);
 $esEdicion = $idPersona > 0;
+$volverPersona = destinoPermitido((string) ($formularioPersona['volver'] ?? ''));
+if ($volverPersona === '') {
+    $volverPersona = 'pagina.php?opcion=' . rawurlencode($opcionActual);
+}
 ?>
 <div class="container-fluid">
     <div class="card card-outline card-primary ficha-compacta">
@@ -16,6 +20,9 @@ $esEdicion = $idPersona > 0;
                 <input type="hidden" name="id" value="<?= $idPersona ?>">
             <?php endif; ?>
             <input type="hidden" name="csrf" value="<?= htmlspecialchars(tokenFormulario(), ENT_QUOTES, 'UTF-8') ?>">
+            <?php if (($formularioPersona['volver'] ?? '') !== ''): ?>
+                <input type="hidden" name="volver" value="<?= htmlspecialchars($volverPersona, ENT_QUOTES, 'UTF-8') ?>">
+            <?php endif; ?>
             <div class="card-body">
                 <?php if ($errores !== []): ?>
                     <div class="alert alert-danger py-2" role="alert">
@@ -76,7 +83,7 @@ $esEdicion = $idPersona > 0;
             </div>
             <div class="card-footer d-flex gap-2">
                 <button type="submit" class="btn btn-primary btn-sm" data-grabar><i class="bi bi-check-lg"></i> Guardar<kbd>F2</kbd></button>
-                <a class="btn btn-outline-secondary btn-sm" data-volver href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>">Volver<kbd>Esc</kbd></a>
+                <a class="btn btn-outline-secondary btn-sm" id="volver-documento" data-volver href="<?= htmlspecialchars($volverPersona, ENT_QUOTES, 'UTF-8') ?>">Volver<kbd>Esc</kbd></a>
             </div>
         </form>
     </div>

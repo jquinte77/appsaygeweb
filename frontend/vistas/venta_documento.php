@@ -1,8 +1,7 @@
 <?php
 $datos = $formularioVenta['datos'];
 $lineas = $formularioVenta['lineas'] ?? [];
-$esEdicion = ($formularioVenta['modo'] ?? '') === 'editar';
-$tituloDocumento = ($esEdicion ? 'Modificar ' : 'Visualizar ') . ($opcion['nombre'] ?? 'documento');
+$tituloDocumento = 'Visualizar ' . ($opcion['nombre'] ?? 'documento');
 ?>
 <div class="container-fluid">
     <div class="card card-outline card-primary ficha-compacta">
@@ -12,25 +11,13 @@ $tituloDocumento = ($esEdicion ? 'Modificar ' : 'Visualizar ') . ($opcion['nombr
         <div class="card-body">
             <h4 class="fs-6 mb-2">Cabecera</h4>
             <div class="row g-2 mb-3">
-                <div class="col-md-auto">
-                    <label class="form-label" for="numero">Numero</label>
-                    <input class="form-control form-control-sm" id="numero" value="<?= htmlspecialchars($datos['numero'], ENT_QUOTES, 'UTF-8') ?>" readonly>
-                </div>
-                <div class="col-md-auto">
-                    <label class="form-label" for="fecha">Fecha</label>
-                    <input class="form-control form-control-sm" id="fecha" value="<?= htmlspecialchars($datos['fecha'], ENT_QUOTES, 'UTF-8') ?>" readonly>
-                </div>
-                <div class="col-md-auto">
-                    <label class="form-label" for="estado">Estado</label>
-                    <input class="form-control form-control-sm" id="estado" value="<?= htmlspecialchars($datos['estado'], ENT_QUOTES, 'UTF-8') ?>" readonly>
-                </div>
-                <div class="col-md">
-                    <label class="form-label" for="cliente">Cliente</label>
-                    <input class="form-control form-control-sm" id="cliente" value="<?= htmlspecialchars($datos['cliente'], ENT_QUOTES, 'UTF-8') ?>" readonly>
-                </div>
+                <div class="col-md-auto"><span>Estado: <?= htmlspecialchars($datos['estado'], ENT_QUOTES, 'UTF-8') ?></span></div>
+                <div class="col-md-auto"><span>Numero: <?= htmlspecialchars($datos['numero'], ENT_QUOTES, 'UTF-8') ?></span></div>
+                <div class="col-md-auto"><span>Fecha: <?= htmlspecialchars($datos['fecha'], ENT_QUOTES, 'UTF-8') ?></span></div>
+                <div class="col-md"><span>Cliente: <?= htmlspecialchars($datos['cliente'], ENT_QUOTES, 'UTF-8') ?></span></div>
             </div>
             <?php
-$cuerpoEditable = $esEdicion;
+$cuerpoEditable = false;
 $cuerpoLineas = $lineas;
 $cuerpoId = (string) $formularioVenta['id'];
 $cuerpoTotales = [

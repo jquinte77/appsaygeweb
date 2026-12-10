@@ -23,10 +23,12 @@
         root.style.colorScheme = tema;
       })();
     </script>
+    <link rel="stylesheet" href="frontend/css/espera.css?v=1">
     <link rel="stylesheet" href="frontend/vendor/bootstrap-icons/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="frontend/vendor/adminlte/css/adminlte.min.css">
 </head>
 <body class="login-page bg-body-secondary">
+    <?php require __DIR__ . '/parciales/espera.php'; ?>
     <div class="login-box" style="width: min(420px, 94vw);">
         <div class="card card-outline card-primary">
             <div class="card-header text-center">
@@ -73,6 +75,7 @@
     </div>
     <script src="frontend/vendor/adminlte/js/adminlte.min.js"></script>
     <script src="frontend/js/sedes.js"></script>
-    <script src="frontend/js/app.js?v=14"></script>
+    <script src="frontend/js/app.js?v=16"></script>
+    <script src="frontend/js/espera.js?v=2"></script>
 </body>
 </html>

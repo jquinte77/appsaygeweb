@@ -63,7 +63,8 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
         iniciarSesion();
         $_SESSION['aviso_persona'] = $guardado['cuerpo']['mensaje'];
         $_SESSION['aviso_tipo'] = 'success';
-        header('Location: pagina.php?opcion=' . rawurlencode($opcionActual));
+        $volver = destinoPermitido((string) ($_POST['volver'] ?? ''));
+        header('Location: ' . ($volver !== '' ? $volver : 'pagina.php?opcion=' . rawurlencode($opcionActual)));
         exit;
     }
     $formularioPersona = [
@@ -71,9 +72,17 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
         'datos' => $guardado['cuerpo']['datos'] ?? datosDePersona($_POST),
         'errores' => $guardado['cuerpo']['errores'] ?? [$guardado['cuerpo']['mensaje'] ?? 'No se pudo guardar.'],
         'tipos' => $guardado['cuerpo']['tipos'] ?? [],
+        'volver' => destinoPermitido((string) ($_POST['volver'] ?? '')),
     ];
 } elseif ($opcion['tipo'] === 'personas' && $accion === 'nuevo') {
-    $formularioPersona = ['id' => 0, 'datos' => datosDePersona([], true), 'errores' => [], 'tipos' => []];
+    $documentoInicial = preg_replace('/\D/', '', (string) ($_GET['documento'] ?? ''));
+    $formularioPersona = [
+        'id' => 0,
+        'datos' => datosDePersona(['documento' => $documentoInicial], true),
+        'errores' => [],
+        'tipos' => [],
+        'volver' => destinoPermitido((string) ($_GET['volver'] ?? '')),
+    ];
 } elseif ($opcion['tipo'] === 'personas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar-direcciones') {
     $id = (int) ($_POST['id'] ?? 0);
     $guardado = PersonasControlador::guardarDirecciones($id, $_POST, $usuarioSesion);
@@ -175,6 +184,8 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     $avisoUsuario = (string) ($_SESSION['aviso_usuario'] ?? '');
     $avisoTipo = (string) ($_SESSION['aviso_tipo'] ?? 'success');
     unset($_SESSION['aviso_usuario'], $_SESSION['aviso_tipo']);
+} elseif ($opcion['tipo'] === 'empresas' && $accion === 'consultar-ruc') {
+    responder(EmpresasControlador::consultarRuc((string) ($_GET['numero'] ?? '')));
 } elseif ($opcion['tipo'] === 'empresas' && $_SERVER['REQUEST_METHOD'] === 'POST' && ($accion === 'guardar-sucursal' || $accion === 'actualizar-sucursal')) {
     $empresaId = (int) ($_POST['empresa'] ?? -1);
     $id = (int) ($_POST['id'] ?? -1);
@@ -507,6 +518,8 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     }
 } elseif ($opcion['tipo'] === 'almacen') {
     $listadoAlmacen = AlmacenControlador::listar($_GET, $sedeSesion)['cuerpo'];
+} elseif (($opcion['tipo'] === 'ventas' || $opcion['tipo'] === 'compras') && $accion === 'buscar-productos') {
+    responder(VentasControlador::buscarProductos((string) ($_GET['q'] ?? ''), $sedeSesion));
 } elseif ($opcion['tipo'] === 'ventas' && $accion === 'unidades') {
     responder(VentasControlador::unidades((int) ($_GET['articulo'] ?? 0), $sedeSesion));
 } elseif ($opcion['tipo'] === 'ventas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'cambiar-texto') {
@@ -529,8 +542,10 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     $_SESSION['aviso_tipo'] = 'danger';
     header('Location: pagina.php?opcion=' . rawurlencode($opcionActual));
     exit;
+} elseif ($opcion['tipo'] === 'ventas' && $accion === 'consultar-cliente') {
+    responder(VentasControlador::consultarCliente((string) ($_GET['numero'] ?? '')));
 } elseif ($opcion['tipo'] === 'ventas' && ($accion === 'editar' || $accion === 'ver') && isset($_GET['id']) && $_GET['id'] !== '') {
-    $preparado = VentasControlador::obtener((string) $_GET['id'], $opcionActual, $sedeSesion, $accion === 'ver');
+    $preparado = VentasControlador::obtener((string) $_GET['id'], $opcionActual, $sedeSesion, true);
     if (!($preparado['cuerpo']['ok'] ?? false)) {
         $avisoAlmacen = $preparado['cuerpo']['mensaje'] ?? 'No se encontro el documento.';
         $avisoTipo = 'danger';
@@ -555,6 +570,8 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
             'datos' => $preparado['cuerpo']['datos'] ?? ['serie' => '', 'fecha' => ''],
             'errores' => $preparado['cuerpo']['errores'] ?? [$preparado['cuerpo']['mensaje'] ?? 'No se pudo abrir el formulario.'],
             'series' => $preparado['cuerpo']['series'] ?? [],
+            'condiciones' => $preparado['cuerpo']['condiciones'] ?? [],
+            'operaciones' => $preparado['cuerpo']['operaciones'] ?? [],
             'clase' => (int) ($preparado['cuerpo']['clase'] ?? 0),
             'tipo' => (int) ($preparado['cuerpo']['tipo'] ?? 0),
             'sucursalId' => (int) ($preparado['cuerpo']['sucursalId'] ?? 0),
@@ -566,6 +583,8 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
         'datos' => $preparado['cuerpo']['datos'] ?? ['serie' => '', 'fecha' => ''],
         'errores' => $preparado['cuerpo']['errores'] ?? [$preparado['cuerpo']['mensaje'] ?? 'No se pudo abrir el formulario.'],
         'series' => $preparado['cuerpo']['series'] ?? [],
+        'condiciones' => $preparado['cuerpo']['condiciones'] ?? [],
+        'operaciones' => $preparado['cuerpo']['operaciones'] ?? [],
         'clase' => (int) ($preparado['cuerpo']['clase'] ?? 0),
         'tipo' => (int) ($preparado['cuerpo']['tipo'] ?? 0),
         'sucursalId' => (int) ($preparado['cuerpo']['sucursalId'] ?? ($sedeSesion['id'] ?? 0)),
@@ -882,7 +901,7 @@ if ($formularioDirecciones !== null) {
     $miga = $opcion['nombre'];
     $vistaContenido = __DIR__ . '/frontend/vistas/almacen.php';
 } elseif ($formularioVenta !== null) {
-    $tituloPagina = (($formularioVenta['modo'] ?? '') === 'editar' ? 'Modificar ' : 'Visualizar ') . ($opcion['nombre'] ?? 'documento');
+    $tituloPagina = 'Visualizar ' . ($opcion['nombre'] ?? 'documento');
     $miga = $opcion['nombre'] ?? 'Ventas';
     $vistaContenido = __DIR__ . '/frontend/vistas/venta_documento.php';
 } elseif ($formularioProforma !== null) {
@@ -973,6 +992,15 @@ if ($formularioAlmacen !== null) {
 if ($formularioPersona !== null && ($formularioPersona['tipos'] ?? []) === []) {
     $tiposDocumento = PersonasControlador::tipos((string) ($formularioPersona['datos']['tipoDocumento'] ?? ''));
     $formularioPersona['tipos'] = $tiposDocumento['cuerpo']['tipos'] ?? [];
+    $documentoInicial = (string) ($formularioPersona['datos']['documento'] ?? '');
+    if (preg_match('/^\d{11}$/', $documentoInicial) && ($formularioPersona['datos']['tipoDocumento'] ?? '') === '') {
+        foreach ($formularioPersona['tipos'] as $tipoDocumento) {
+            if (preg_match('/ruc/i', (string) ($tipoDocumento['nombre'] ?? '')) === 1) {
+                $formularioPersona['datos']['tipoDocumento'] = (string) $tipoDocumento['codigo'];
+                break;
+            }
+        }
+    }
 }
 
 require __DIR__ . '/frontend/vistas/inicio.php';

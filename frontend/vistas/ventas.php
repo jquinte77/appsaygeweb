@@ -79,11 +79,7 @@ $hayFiltros = implode('', $filtros) !== '';
                             <td class="text-end"><?= htmlspecialchars($fila['saldo'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td class="text-end"><?= htmlspecialchars($fila['total'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td class="text-end text-nowrap">
-                                <?php if (!empty($fila['editable'])): ?>
-                                    <a class="btn btn-outline-primary btn-sm py-0 px-2" aria-label="Modificar" title="Modificar" href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>&amp;accion=editar&amp;id=<?= rawurlencode((string) $fila['id']) ?>"><i class="bi bi-pencil" aria-hidden="true"></i></a>
-                                <?php else: ?>
-                                    <a class="btn btn-outline-secondary btn-sm py-0 px-2" aria-label="Visualizar" title="Visualizar" href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>&amp;accion=ver&amp;id=<?= rawurlencode((string) $fila['id']) ?>"><i class="bi bi-eye" aria-hidden="true"></i></a>
-                                <?php endif; ?>
+                                <a class="btn btn-outline-secondary btn-sm py-0 px-2" aria-label="Visualizar" title="Visualizar" href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>&amp;accion=ver&amp;id=<?= rawurlencode((string) $fila['id']) ?>"><i class="bi bi-eye" aria-hidden="true"></i></a>
                                 <a class="btn btn-outline-secondary btn-sm py-0 px-2" data-imprimir aria-label="Imprimir" title="Imprimir" href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>&amp;accion=imprimir&amp;id=<?= rawurlencode((string) $fila['id']) ?>"><i class="bi bi-printer" aria-hidden="true"></i></a>
                             </td>
                         </tr>

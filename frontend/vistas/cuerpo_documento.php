@@ -139,6 +139,45 @@ $columnas = [
         </div>
     </div>
 </div>
+<?php if ($cuerpoEditable): ?>
+<div class="modal fade" id="modal-productos" tabindex="-1" data-bs-focus="false" aria-hidden="true" aria-labelledby="modal-productos-titulo">
+    <div class="modal-dialog modal-dialog-scrollable modal-productos">
+        <div class="modal-content">
+            <div class="modal-header py-1">
+                <h6 class="modal-title mb-0" id="modal-productos-titulo">Agregar productos</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body py-2">
+                <div class="input-group input-group-sm mb-1">
+                    <input class="form-control text-uppercase" id="producto-buscar" maxlength="40" placeholder="Codigo o descripcion" autocomplete="off" autocapitalize="characters">
+                    <button type="button" class="btn btn-outline-secondary" id="producto-lupa" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
+                </div>
+                <div class="table-responsive productos-lista" id="productos-lista" tabindex="0">
+                    <table class="table table-sm table-hover lista-compacta mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 2rem"></th>
+                                <th>Codigo</th>
+                                <th>Descripcion</th>
+                                <th>Unidad</th>
+                                <th class="text-end">Stock</th>
+                                <th class="text-end">Precio</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productos-cuerpo"></tbody>
+                    </table>
+                </div>
+                <p id="productos-vacio" class="text-center text-body-secondary py-3 mb-0" hidden>No hay productos para mostrar.</p>
+                <p id="productos-aviso" class="text-danger small mb-0" role="status"></p>
+            </div>
+            <div class="modal-footer py-1">
+                <button type="button" class="btn btn-primary btn-sm" id="productos-agregar">Agregar</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 <div class="modal fade" id="modal-quitar-linea" tabindex="-1" data-bs-focus="false" aria-hidden="true" aria-labelledby="modal-quitar-linea-titulo">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content">
@@ -200,6 +239,23 @@ $columnas = [
     .cuerpo-totales { width: 18rem; margin-left: auto; }
     .cuerpo-totales div { display: flex; justify-content: space-between; gap: 1rem; }
     #modal-unidades tr.activa > td { background: color-mix(in srgb, var(--bs-primary) 16%, transparent); }
+    .modal-productos {
+        max-width: 72rem;
+        width: calc(100% - 1.5rem);
+        height: calc(100vh - 1.5rem);
+        margin: 0.75rem auto;
+    }
+    .modal-productos .modal-content { height: 100%; }
+    .modal-productos .modal-body {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .productos-lista { flex: 1 1 auto; max-height: none; min-height: 0; overflow: auto; outline: none; }
+    #producto-buscar { text-transform: uppercase; }
+    .productos-lista thead th { position: sticky; top: 0; z-index: 1; background: var(--bs-body-bg); }
+    #modal-productos tr.activa > td { background: color-mix(in srgb, var(--bs-primary) 16%, transparent); }
 </style>
 <script>
 (function () {
@@ -222,6 +278,10 @@ $columnas = [
     document.body.appendChild(modalNodo);
     document.body.appendChild(modalTextoNodo);
     document.body.appendChild(modalQuitarNodo);
+    var modalProductosNodo = document.getElementById("modal-productos");
+    if (modalProductosNodo) {
+        document.body.appendChild(modalProductosNodo);
+    }
     var modalTexto = null;
     var celdaTexto = null;
     function modalDeTexto() {
@@ -435,7 +495,7 @@ $columnas = [
         return campo === "cantidad" || campo === "precio" || campo === "subtotal";
     }
 
-    function empezarEdicion(celda, inicial) {
+    function empezarEdicion(celda, inicial, seleccionar) {
         if (editor || tabla.getAttribute("data-editable") !== "1" || !celdaNumero(celda)) {
             return;
         }
@@ -449,7 +509,11 @@ $columnas = [
         celda.appendChild(input);
         editor = input;
         input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
+        if (seleccionar) {
+            input.setSelectionRange(0, input.value.length);
+        } else {
+            input.setSelectionRange(input.value.length, input.value.length);
+        }
         input.addEventListener("keydown", function (evento) {
             evento.stopPropagation();
             if (evento.key === "Enter") {
@@ -649,24 +713,8 @@ $columnas = [
         return true;
     }
 
-    function agregarLinea() {
-        if (tabla.getAttribute("data-editable") !== "1") {
-            return;
-        }
+    function crearFila() {
         var cuerpo = tabla.querySelector("tbody");
-        var blanca = null;
-        Array.prototype.forEach.call(cuerpo.querySelectorAll("tr"), function (fila) {
-            if (!blanca && lineaEnBlanco(fila)) {
-                blanca = fila;
-            }
-        });
-        if (blanca) {
-            aviso.textContent = "Ya hay una linea en blanco. Completala antes de agregar otra.";
-            marcar(blanca.children[0]);
-            tabla.focus();
-            return;
-        }
-        aviso.textContent = "";
         var maximo = 0;
         Array.prototype.forEach.call(cuerpo.querySelectorAll("tr"), function (fila) {
             var item = parseInt((fila.children[1] && fila.children[1].textContent) || "0", 10);
@@ -713,6 +761,29 @@ $columnas = [
         });
         cuerpo.appendChild(fila);
         mostrarVacio();
+        return fila;
+    }
+
+    function agregarLinea() {
+        if (tabla.getAttribute("data-editable") !== "1") {
+            return;
+        }
+        var cuerpo = tabla.querySelector("tbody");
+        var blanca = null;
+        Array.prototype.forEach.call(cuerpo.querySelectorAll("tr"), function (fila) {
+            if (!blanca && lineaEnBlanco(fila)) {
+                blanca = fila;
+            }
+        });
+        if (blanca) {
+            aviso.textContent = "Ya hay una linea en blanco. Completala antes de agregar otra.";
+            marcar(blanca.children[0]);
+            tabla.focus();
+            return;
+        }
+        aviso.textContent = "";
+        var fila = crearFila();
+        numerarFilas();
         marcar(fila.children[0]);
         tabla.focus();
     }
@@ -833,6 +904,12 @@ $columnas = [
                 alternarGratis(activa);
                 return;
             }
+            if (celdaNumero(activa)) {
+                evento.preventDefault();
+                evento.stopPropagation();
+                empezarEdicion(activa, (activa.textContent || "").trim(), true);
+                return;
+            }
             if (campoActivo === "unidad") {
                 evento.preventDefault();
                 evento.stopPropagation();
@@ -915,8 +992,347 @@ $columnas = [
     textoGuardar.addEventListener("click", guardarTexto);
     var botonAgregar = document.getElementById("detalle-agregar");
     var botonEliminar = document.getElementById("detalle-eliminar");
+    var catalogo = [];
+    var cantidadAlVolver = null;
+    var productoActivo = -1;
+    var modalProductos = null;
+    function cuadroProductos() {
+        if (!modalProductos && modalProductosNodo && typeof bootstrap !== "undefined") {
+            modalProductos = bootstrap.Modal.getOrCreateInstance(modalProductosNodo);
+        }
+        return modalProductos;
+    }
+    function textoNumero(valor, decimales) {
+        var numero = Number(valor);
+        if (!isFinite(numero)) {
+            numero = 0;
+        }
+        var negativo = numero < 0;
+        var partes = Math.abs(numero).toFixed(decimales).split(".");
+        partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return (negativo ? "-" : "") + partes.join(".");
+    }
+    function escribirProducto(fila, producto) {
+        var celdas = fila.children;
+        celdas[0].textContent = producto.tipo || "";
+        celdas[2].textContent = producto.codigo || "";
+        celdas[3].textContent = producto.descripcion || "";
+        celdas[4].textContent = producto.unidad || "";
+        celdas[4].setAttribute("data-articulo", String(producto.id || 0));
+        celdas[4].setAttribute("data-unidad", String(producto.unidadId || 0));
+        celdas[5].textContent = textoNumero(1, 3);
+        celdas[6].textContent = textoNumero(producto.precio, 2);
+        celdas[7].textContent = textoNumero(producto.precio, 2);
+    }
+    function agregarProductos(lista) {
+        var cuerpo = tabla.querySelector("tbody");
+        var blanca = null;
+        Array.prototype.forEach.call(cuerpo.querySelectorAll("tr"), function (fila) {
+            if (!blanca && lineaEnBlanco(fila)) {
+                blanca = fila;
+            }
+        });
+        var primera = null;
+        lista.forEach(function (producto) {
+            var fila = blanca && lineaEnBlanco(blanca) ? blanca : crearFila();
+            blanca = null;
+            escribirProducto(fila, producto);
+            if (!primera) {
+                primera = fila;
+            }
+        });
+        numerarFilas();
+        mostrarVacio();
+        aviso.textContent = "";
+        var celdaCantidad = primera ? primera.children[5] : null;
+        if (celdaCantidad) {
+            cantidadAlVolver = celdaCantidad;
+            marcar(celdaCantidad);
+        }
+    }
+    function pintarProductos(lista, mensaje) {
+        var cuerpo = document.getElementById("productos-cuerpo");
+        var vacio = document.getElementById("productos-vacio");
+        catalogo = lista;
+        if (!cuerpo || !vacio) {
+            return;
+        }
+        cuerpo.innerHTML = "";
+        vacio.hidden = lista.length > 0;
+        vacio.textContent = mensaje || "No hay productos para mostrar.";
+        lista.forEach(function (producto, indice) {
+            var fila = document.createElement("tr");
+            fila.innerHTML = "<td></td><td></td><td></td><td></td><td class=\"text-end\"></td><td class=\"text-end\"></td>";
+            var caja = document.createElement("input");
+            caja.type = "checkbox";
+            caja.className = "form-check-input";
+            caja.setAttribute("aria-label", "Seleccionar");
+            fila.children[0].appendChild(caja);
+            fila.children[1].textContent = producto.codigo;
+            fila.children[2].textContent = producto.descripcion;
+            fila.children[3].textContent = producto.unidad;
+            fila.children[4].textContent = textoNumero(producto.stock, 3);
+            fila.children[5].textContent = textoNumero(producto.precio, 2);
+            fila.addEventListener("click", function (evento) {
+                productoActivo = indice;
+                pintarProductoActivo();
+                if (evento.target !== caja) {
+                    caja.checked = !caja.checked;
+                }
+            });
+            fila.addEventListener("dblclick", function () {
+                caja.checked = true;
+                agregarMarcados();
+            });
+            caja.dataset.indice = String(indice);
+            cuerpo.appendChild(fila);
+        });
+        productoActivo = lista.length > 0 ? 0 : -1;
+        pintarProductoActivo();
+    }
+    function pintarProductoActivo() {
+        var cuerpo = document.getElementById("productos-cuerpo");
+        if (!cuerpo) {
+            return;
+        }
+        Array.prototype.forEach.call(cuerpo.querySelectorAll("tr"), function (fila, indice) {
+            fila.classList.toggle("activa", indice === productoActivo);
+            if (indice === productoActivo) {
+                fila.scrollIntoView({ block: "nearest" });
+            }
+        });
+    }
+    function moverProducto(delta) {
+        var cuerpo = document.getElementById("productos-cuerpo");
+        var total = cuerpo ? cuerpo.querySelectorAll("tr").length : 0;
+        if (total === 0) {
+            return;
+        }
+        if (productoActivo < 0) {
+            productoActivo = 0;
+        } else {
+            productoActivo = Math.max(0, Math.min(total - 1, productoActivo + delta));
+        }
+        pintarProductoActivo();
+    }
+    function marcarProductoActivo() {
+        var cuerpo = document.getElementById("productos-cuerpo");
+        if (!cuerpo || productoActivo < 0) {
+            return;
+        }
+        var fila = cuerpo.querySelectorAll("tr")[productoActivo];
+        var caja = fila ? fila.querySelector("input[type=checkbox]") : null;
+        if (!caja) {
+            return;
+        }
+        caja.checked = !caja.checked;
+        var avisoProductos = document.getElementById("productos-aviso");
+        if (avisoProductos) {
+            avisoProductos.textContent = "";
+        }
+    }
+    function enfocarGrilla() {
+        var lista = document.getElementById("productos-lista");
+        if (!lista) {
+            return;
+        }
+        function enfocar() {
+            if (!lista.hidden) {
+                lista.focus();
+            }
+        }
+        enfocar();
+        setTimeout(enfocar, 0);
+    }
+    function buscarProductos(llevarFoco) {
+        var campo = document.getElementById("producto-buscar");
+        var avisoProductos = document.getElementById("productos-aviso");
+        if (avisoProductos) {
+            avisoProductos.textContent = "";
+        }
+        var url = "pagina.php?opcion=" + encodeURIComponent(tabla.getAttribute("data-opcion") || "")
+            + "&accion=buscar-productos&q=" + encodeURIComponent(campo ? campo.value : "");
+        fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" })
+            .then(function (respuesta) { return respuesta.json(); })
+            .then(function (datos) {
+                if (!datos.ok) {
+                    pintarProductos([], datos.mensaje || "No se pudo buscar los productos.");
+                    return;
+                }
+                var lista = datos.productos || [];
+                pintarProductos(lista, lista.length === 0 ? "No hay productos para mostrar." : "");
+                if (llevarFoco && lista.length > 0) {
+                    enfocarGrilla();
+                }
+            })
+            .catch(function () {
+                pintarProductos([], "No se pudo leer la busqueda de productos.");
+            });
+    }
+    function agregarMarcados() {
+        var elegidos = [];
+        var cuerpo = document.getElementById("productos-cuerpo");
+        if (cuerpo) {
+            Array.prototype.forEach.call(cuerpo.querySelectorAll("input[type=checkbox]"), function (caja) {
+                if (caja.checked) {
+                    var producto = catalogo[parseInt(caja.dataset.indice || "-1", 10)];
+                    if (producto) {
+                        elegidos.push(producto);
+                    }
+                }
+            });
+        }
+        if (elegidos.length === 0 && productoActivo >= 0 && catalogo[productoActivo]) {
+            elegidos.push(catalogo[productoActivo]);
+        }
+        var avisoProductos = document.getElementById("productos-aviso");
+        if (elegidos.length === 0) {
+            if (avisoProductos) {
+                avisoProductos.textContent = "Marca al menos un producto.";
+            }
+            return;
+        }
+        if (avisoProductos) {
+            avisoProductos.textContent = "";
+        }
+        aviso.textContent = "";
+        agregarProductos(elegidos);
+        if (modalProductos) {
+            modalProductos.hide();
+        }
+    }
+    function abrirProductos() {
+        if (tabla.getAttribute("data-editable") !== "1" || !cuadroProductos()) {
+            agregarLinea();
+            return;
+        }
+        aviso.textContent = "";
+        var campo = document.getElementById("producto-buscar");
+        var avisoProductos = document.getElementById("productos-aviso");
+        var vacio = document.getElementById("productos-vacio");
+        if (campo) {
+            campo.value = "";
+        }
+        if (avisoProductos) {
+            avisoProductos.textContent = "";
+        }
+        pintarProductos([], "");
+        if (vacio) {
+            vacio.hidden = true;
+        }
+        modalAbierto = true;
+        cuadroProductos().show();
+    }
     if (botonAgregar) {
-        botonAgregar.addEventListener("click", agregarLinea);
+        botonAgregar.addEventListener("click", abrirProductos);
+    }
+    if (modalProductosNodo) {
+        var campoBuscar = document.getElementById("producto-buscar");
+        var lupa = document.getElementById("producto-lupa");
+        var aceptarProductos = document.getElementById("productos-agregar");
+        modalProductosNodo.addEventListener("shown.bs.modal", function () {
+            modalAbierto = true;
+            if (!campoBuscar) {
+                return;
+            }
+            function enfocar() {
+                campoBuscar.focus();
+                campoBuscar.select();
+            }
+            enfocar();
+            setTimeout(enfocar, 0);
+        });
+        modalProductosNodo.addEventListener("hidden.bs.modal", function () {
+            modalAbierto = false;
+            var celda = cantidadAlVolver && tabla.contains(cantidadAlVolver) ? cantidadAlVolver : null;
+            cantidadAlVolver = null;
+            if (!celda) {
+                tabla.focus();
+                return;
+            }
+            marcar(celda);
+            function editar() {
+                if (document.querySelector(".modal.show") || editor) {
+                    return;
+                }
+                empezarEdicion(celda, (celda.textContent || "").trim(), true);
+            }
+            setTimeout(editar, 0);
+            setTimeout(editar, 60);
+        });
+        if (campoBuscar) {
+            campoBuscar.addEventListener("input", function () {
+                var inicio = campoBuscar.selectionStart;
+                var fin = campoBuscar.selectionEnd;
+                var mayusculas = campoBuscar.value.toUpperCase();
+                if (mayusculas === campoBuscar.value) {
+                    return;
+                }
+                campoBuscar.value = mayusculas;
+                if (inicio !== null && fin !== null) {
+                    campoBuscar.setSelectionRange(inicio, fin);
+                }
+            });
+            campoBuscar.addEventListener("keydown", function (evento) {
+                if (evento.key !== "Enter") {
+                    return;
+                }
+                evento.preventDefault();
+                evento.stopPropagation();
+                buscarProductos(true);
+            });
+        }
+        modalProductosNodo.addEventListener("keydown", function (evento) {
+            var lista = document.getElementById("productos-lista");
+            var enBusqueda = evento.target === campoBuscar;
+            if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+                evento.preventDefault();
+                evento.stopPropagation();
+                if (enBusqueda && evento.key === "ArrowUp") {
+                    return;
+                }
+                if (enBusqueda && evento.key === "ArrowDown") {
+                    if (productoActivo < 0) {
+                        moverProducto(1);
+                    } else {
+                        pintarProductoActivo();
+                    }
+                    if (lista) {
+                        lista.focus();
+                    }
+                    return;
+                }
+                if (evento.key === "ArrowUp" && productoActivo <= 0) {
+                    if (campoBuscar) {
+                        campoBuscar.focus();
+                    }
+                    return;
+                }
+                moverProducto(evento.key === "ArrowDown" ? 1 : -1);
+                return;
+            }
+            if (evento.key === "Enter" && !enBusqueda && !(evento.target && evento.target.tagName === "BUTTON")) {
+                evento.preventDefault();
+                evento.stopPropagation();
+                agregarMarcados();
+                return;
+            }
+            var marcar = evento.key === " " || evento.key === "Spacebar";
+            if (!marcar || enBusqueda || (evento.target && evento.target.tagName === "BUTTON")) {
+                return;
+            }
+            evento.preventDefault();
+            evento.stopPropagation();
+            marcarProductoActivo();
+        });
+        if (lupa) {
+            lupa.addEventListener("click", function () {
+                buscarProductos(true);
+            });
+        }
+        if (aceptarProductos) {
+            aceptarProductos.addEventListener("click", agregarMarcados);
+        }
     }
     if (botonEliminar) {
         botonEliminar.addEventListener("click", pedirEliminar);

@@ -30,14 +30,15 @@ document.querySelectorAll("[data-copiar]").forEach((boton) => {
 
 (function () {
     const formulario = document.querySelector("form[data-documento='1']");
+    const salida = document.querySelector("[data-confirmar-salida]");
     const cuadro = document.getElementById("confirmar-guardar");
     const guardar = document.getElementById("confirmar-guardar-si");
     const salir = document.getElementById("confirmar-guardar-no");
-    if (!formulario || !cuadro || !guardar || !salir || !window.bootstrap) {
+    if ((!formulario && !salida) || !cuadro || !guardar || !salir || !window.bootstrap) {
         return;
     }
     const modal = new bootstrap.Modal(cuadro);
-    let inicial = firma(formulario);
+    let inicial = formulario ? firma(formulario) : "";
     let destino = "";
     let accion = "";
 
@@ -65,7 +66,7 @@ document.querySelectorAll("[data-copiar]").forEach((boton) => {
         if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0) {
             return;
         }
-        if (firma(formulario) === inicial) {
+        if (!salida && formulario && firma(formulario) === inicial) {
             return;
         }
         evento.preventDefault();
@@ -93,6 +94,13 @@ document.querySelectorAll("[data-copiar]").forEach((boton) => {
             return;
         }
         if (hacer !== "guardar") {
+            return;
+        }
+        if (!formulario) {
+            const aviso = document.getElementById("cuerpo-aviso");
+            if (aviso) {
+                aviso.textContent = "Este documento todavía no se puede guardar.";
+            }
             return;
         }
         let campo = formulario.querySelector("[name='destino']");
@@ -159,28 +167,41 @@ document.addEventListener("keydown", (evento) => {
     if (evento.key !== "Escape" || evento.repeat || evento.altKey || evento.ctrlKey || evento.metaKey) {
         return;
     }
-    if (document.querySelector(".modal.show")) {
+    if (evento.target.closest(".cuerpo-editor")) {
         return;
     }
-    if (document.activeElement && document.activeElement.tagName === "SELECT") {
-        return;
-    }
-    if (document.querySelector(".fecha-panel:not([hidden])")) {
+    const paneles = document.querySelectorAll(".fecha-panel:not([hidden])");
+    if (paneles.length > 0) {
         return;
     }
     const lista = document.querySelector(".articulo-lista:not([hidden])");
     if (lista) {
         lista.hidden = true;
         evento.preventDefault();
+        evento.stopPropagation();
+        return;
+    }
+    const abiertos = document.querySelectorAll(".modal.show");
+    if (abiertos.length > 0) {
+        const cuadro = abiertos[abiertos.length - 1];
+        evento.preventDefault();
+        evento.stopPropagation();
+        if (window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(cuadro).hide();
+        }
         return;
     }
     const volver = document.querySelector(".app-content [data-volver]");
-    if (!volver) {
+    evento.preventDefault();
+    evento.stopPropagation();
+    if (volver) {
+        volver.click();
         return;
     }
-    evento.preventDefault();
-    volver.click();
-});
+    if (window.location.pathname.toLowerCase().endsWith("pagina.php")) {
+        window.location.href = "index.php";
+    }
+}, true);
 
 (function () {
     const ruta = window.location.pathname;

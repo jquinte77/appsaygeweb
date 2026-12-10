@@ -55,14 +55,13 @@ class AutenticacionControlador
 
     public static function salir(array $entrada): array
     {
-        if (!tokenValido(isset($entrada['csrf']) ? (string) $entrada['csrf'] : null)) {
-            return respuestaError('La sesion del formulario caduco. Vuelve a intentarlo.', 419);
+        if (tokenValido(isset($entrada['csrf']) ? (string) $entrada['csrf'] : null)) {
+            $usuario = usuarioActual(false);
+            if ($usuario !== null) {
+                cerrarOtrasSesiones((int) $usuario['id']);
+            }
         }
 
-        $usuario = usuarioActual(false);
-        if ($usuario !== null) {
-            cerrarOtrasSesiones((int) $usuario['id']);
-        }
         cerrarSesion();
 
         return respuestaOk(['mensaje' => 'Sesion cerrada.']);

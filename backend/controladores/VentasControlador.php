@@ -41,6 +41,8 @@ class VentasControlador
                 ],
                 'errores' => $errores,
                 'series' => $series,
+                'condiciones' => condicionesDeDocumento($conexion),
+                'operaciones' => tiposDeOperacion($conexion),
                 'clase' => (int) $menu['clase'],
                 'tipo' => (int) $menu['tipo'],
                 'sucursalId' => (int) $sede['id'],
@@ -66,9 +68,33 @@ class VentasControlador
                 ],
                 'errores' => $errores,
                 'series' => $series,
+                'condiciones' => condicionesDeDocumento($conexion),
+                'operaciones' => tiposDeOperacion($conexion),
                 'clase' => (int) $menu['clase'],
                 'tipo' => (int) $menu['tipo'],
                 'sucursalId' => (int) $sede['id'],
+            ]);
+        });
+    }
+
+    public static function consultarCliente(string $numero): array
+    {
+        $numero = preg_replace('/\D/', '', $numero) ?? '';
+        if (!preg_match('/^\d{11}$/', $numero)) {
+            return respuestaError('El RUC debe tener 11 digitos.', 422);
+        }
+
+        return conBase(function ($conexion) use ($numero): array {
+            $cliente = buscarClientePorDocumento($conexion, $numero);
+            if ($cliente === null) {
+                return respuestaError('No se pudo consultar el cliente.', 503);
+            }
+            $opcionCliente = opcionDeFichaCliente($conexion);
+
+            return respuestaOk([
+                'encontrado' => $cliente['encontrado'],
+                'cliente' => $cliente['cliente'],
+                'ficha' => $opcionCliente,
             ]);
         });
     }
@@ -93,6 +119,18 @@ class VentasControlador
                 'datos' => self::cabeceraDeDocumento($documento),
                 'lineas' => $documento['lineas'],
             ]);
+        });
+    }
+
+    public static function buscarProductos(string $texto, array $sede): array
+    {
+        return conBase(function ($conexion) use ($texto, $sede): array {
+            $busqueda = buscarProductosDeDocumento($conexion, $texto, (int) ($sede['id'] ?? 0));
+            if (!($busqueda['ok'] ?? false)) {
+                return respuestaError($busqueda['mensaje'] ?? 'No se pudo buscar los productos.', 500);
+            }
+
+            return respuestaOk(['productos' => $busqueda['productos']]);
         });
     }
 

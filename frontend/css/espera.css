@@ -1,0 +1,42 @@
+#espera {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(28, 25, 21, 0.35);
+}
+
+#espera[hidden] {
+    display: none !important;
+}
+
+.espera-caja {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    min-width: 140px;
+    padding: 22px 28px;
+    border-radius: 12px;
+    background: #fff;
+    color: #1c1915;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    font-weight: 600;
+}
+
+.espera-giro {
+    width: 42px;
+    height: 42px;
+    border: 4px solid #d9e2ec;
+    border-top-color: #0d6efd;
+    border-radius: 50%;
+    animation: espera-girar 0.7s linear infinite;
+}
+
+@keyframes espera-girar {
+    to {
+        transform: rotate(360deg);
+    }
+}
