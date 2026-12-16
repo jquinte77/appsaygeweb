@@ -18,11 +18,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && usuarioActual() !== null) {
 }
 
 $error = '';
+$aviso = false;
+$esperaCodigo = false;
 $usuario = '';
 $empresa = '';
 $conexion = conectarSqlServer();
 if ($conexion['ok']) {
     $empresa = nombreDeEmpresaVisible($conexion['conexion']);
+} elseif (!function_exists('sqlsrv_connect')) {
+    $error = (string) $conexion['mensaje'];
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -33,6 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     $error = $resultado['cuerpo']['mensaje'] ?? 'No se pudo entrar.';
+    $aviso = !empty($resultado['cuerpo']['aviso']);
+    $esperaCodigo = !empty($resultado['cuerpo']['espera_codigo']);
 }
 
 if ($error === '' && !empty($_SESSION['aviso_login'])) {

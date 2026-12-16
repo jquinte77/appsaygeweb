@@ -9,6 +9,10 @@ $cuerpoTotales = $cuerpoTotales ?? [
     'moneda' => '',
     'tipoIgv' => '',
 ];
+$cuerpoTasaIgv = (float) ($cuerpoTasaIgv ?? 18);
+if ($cuerpoTasaIgv < 0 || $cuerpoTasaIgv > 99.999) {
+    $cuerpoTasaIgv = 18;
+}
 $columnas = [
     ['titulo' => 'T', 'clase' => 'col-tipo'],
     ['titulo' => 'It', 'clase' => 'col-item'],
@@ -24,7 +28,7 @@ $columnas = [
 ];
 ?>
 <div class="d-flex align-items-center gap-2 mb-2">
-                <h4 class="fs-6 mb-0">Detalle</h4>
+                <h4 class="<?= htmlspecialchars($cuerpoTituloClase ?? 'fs-6', ENT_QUOTES, 'UTF-8') ?> mb-0">Detalle</h4>
                 <?php if ($cuerpoEditable): ?>
                     <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" id="detalle-agregar" aria-label="Agregar" title="Agregar"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
                     <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" id="detalle-eliminar" aria-label="Eliminar" title="Eliminar"><i class="bi bi-trash" aria-hidden="true"></i></button>
@@ -32,7 +36,7 @@ $columnas = [
             </div>
             <div class="cuerpo-marco">
                 <p id="cuerpo-vacio" class="text-center text-body-secondary py-3 mb-0"<?= $cuerpoLineas === [] ? '' : ' hidden' ?>>Este documento no tiene detalle.</p>
-                <table class="table table-sm lista-compacta mb-0 cuerpo-documento" id="cuerpo-documento" tabindex="0" role="grid" aria-label="Cuerpo del documento. Las flechas mueven el cursor. Enter en Unidad abre las unidades. Enter en Referencia u Observacion abre el texto." data-editable="<?= $cuerpoEditable ? '1' : '0' ?>" data-opcion="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>" data-documento="<?= htmlspecialchars((string) $cuerpoId, ENT_QUOTES, 'UTF-8') ?>" data-csrf="<?= htmlspecialchars(tokenFormulario(), ENT_QUOTES, 'UTF-8') ?>">
+                <table class="table table-sm lista-compacta mb-0 cuerpo-documento" id="cuerpo-documento" tabindex="0" role="grid" aria-label="Cuerpo del documento. Las flechas mueven el cursor. Enter en Unidad abre las unidades. Enter en Referencia u Observacion abre el texto." data-editable="<?= $cuerpoEditable ? '1' : '0' ?>" data-opcion="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>" data-documento="<?= htmlspecialchars((string) $cuerpoId, ENT_QUOTES, 'UTF-8') ?>" data-csrf="<?= htmlspecialchars(tokenFormulario(), ENT_QUOTES, 'UTF-8') ?>" data-tasa="<?= htmlspecialchars(number_format($cuerpoTasaIgv, 3, '.', ''), ENT_QUOTES, 'UTF-8') ?>">
                     <thead>
                         <tr>
                             <?php foreach ($columnas as $columna): ?>
@@ -524,6 +528,7 @@ $columnas = [
                 cancelarEdicion();
             }
         });
+        input.addEventListener("input", totalizarDocumento);
         input.addEventListener("blur", confirmarEdicion);
     }
 
@@ -535,6 +540,7 @@ $columnas = [
         var celda = input.parentElement;
         editor = null;
         celda.textContent = input.dataset.anterior || "";
+        totalizarDocumento();
         tabla.focus();
     }
 
@@ -559,12 +565,6 @@ $columnas = [
         return numero;
     }
 
-    function textoNumero(numero, decimales) {
-        var partes = numero.toFixed(decimales).split(".");
-        partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        return partes.join(".");
-    }
-
     function ponerNumero(celda, numero, decimales) {
         if (!celda) {
             return;
@@ -584,6 +584,79 @@ $columnas = [
         return numeroDeCelda(celda.textContent || "");
     }
 
+    function redondear(numero, decimales) {
+        var factor = Math.pow(10, decimales);
+        var ajustado = numero * factor;
+        return (ajustado >= 0 ? Math.round(ajustado) : -Math.round(Math.abs(ajustado))) / factor;
+    }
+
+    function numeroEscrito(celda) {
+        if (editor && editor.parentElement === celda && editor.dataset.listo !== "1") {
+            return numeroDeCelda(editor.value);
+        }
+        return leerNumero(celda);
+    }
+
+    function importeDeFila(fila) {
+        var gratis = fila.querySelector('[data-campo="gratis"]');
+        if (gratis && gratis.getAttribute("data-gratis") === "1") {
+            return 0;
+        }
+        var cantidadCelda = fila.querySelector('[data-campo="cantidad"]');
+        var precioCelda = fila.querySelector('[data-campo="precio"]');
+        var subtotalCelda = fila.querySelector('[data-campo="subtotal"]');
+        var editando = editor && editor.dataset.listo !== "1" ? editor.parentElement : null;
+        var campo = editando && editando.closest("tr") === fila ? editando.getAttribute("data-campo") : "";
+        if (campo === "cantidad" || campo === "precio") {
+            var cantidad = numeroEscrito(cantidadCelda);
+            var precio = numeroEscrito(precioCelda);
+            if (cantidad === null || precio === null) {
+                return 0;
+            }
+            return redondear(cantidad * precio, 2);
+        }
+        if (campo === "subtotal") {
+            var escrito = numeroEscrito(subtotalCelda);
+            return escrito === null ? 0 : redondear(escrito, 2);
+        }
+        var importe = leerNumero(subtotalCelda);
+        return importe === null ? 0 : redondear(importe, 2);
+    }
+
+    function totalizarDocumento() {
+        var tasa = Number(tabla.getAttribute("data-tasa") || "18");
+        if (!isFinite(tasa) || tasa < 0) {
+            tasa = 18;
+        }
+        var factor = tasa > 0 ? tasa / 100 : 0;
+        var gravado = 0;
+        var igv = 0;
+        var total = 0;
+        Array.prototype.forEach.call(tabla.querySelectorAll("tbody tr"), function (fila) {
+            var importe = importeDeFila(fila);
+            if (importe === 0) {
+                return;
+            }
+            var base = factor > 0 ? redondear(importe / (1 + factor), 6) : importe;
+            var impuesto = redondear(importe - base, 6);
+            gravado = redondear(gravado + base, 3);
+            igv = redondear(igv + impuesto, 3);
+            total = redondear(total + importe, 3);
+        });
+        var gravadoNodo = document.getElementById("doc-gravado");
+        var igvNodo = document.getElementById("doc-igv");
+        var totalNodo = document.getElementById("doc-total");
+        if (gravadoNodo) {
+            gravadoNodo.textContent = textoNumero(gravado, 2);
+        }
+        if (igvNodo) {
+            igvNodo.textContent = textoNumero(igv, 2);
+        }
+        if (totalNodo) {
+            totalNodo.textContent = textoNumero(total, 2);
+        }
+    }
+
     function confirmarEdicion() {
         if (!editor || editor.dataset.listo === "1") {
             return;
@@ -600,6 +673,7 @@ $columnas = [
         if (numero === null || !fila) {
             celda.textContent = anterior;
             aviso.textContent = "El valor no es valido.";
+            totalizarDocumento();
             tabla.focus();
             return;
         }
@@ -627,6 +701,7 @@ $columnas = [
             }
         }
         aviso.textContent = "";
+        totalizarDocumento();
         tabla.focus();
     }
 
@@ -826,6 +901,7 @@ $columnas = [
         fila.remove();
         numerarFilas();
         mostrarVacio();
+        totalizarDocumento();
         marcar(celdaEn(indice, columna) || celdaEn(indice - 1, columna));
     }
 
@@ -851,6 +927,7 @@ $columnas = [
         }
         caja.checked = !caja.checked;
         celda.setAttribute("data-gratis", caja.checked ? "1" : "0");
+        totalizarDocumento();
     }
 
     tabla.addEventListener("change", function (evento) {
@@ -867,6 +944,7 @@ $columnas = [
             return;
         }
         celda.setAttribute("data-gratis", caja.checked ? "1" : "0");
+        totalizarDocumento();
         tabla.focus();
     });
 
@@ -1020,9 +1098,9 @@ $columnas = [
         celdas[4].textContent = producto.unidad || "";
         celdas[4].setAttribute("data-articulo", String(producto.id || 0));
         celdas[4].setAttribute("data-unidad", String(producto.unidadId || 0));
-        celdas[5].textContent = textoNumero(1, 3);
-        celdas[6].textContent = textoNumero(producto.precio, 2);
-        celdas[7].textContent = textoNumero(producto.precio, 2);
+        ponerNumero(celdas[5], 1, 3);
+        ponerNumero(celdas[6], Number(producto.precio) || 0, 2);
+        ponerNumero(celdas[7], Number(producto.precio) || 0, 2);
     }
     function agregarProductos(lista) {
         var cuerpo = tabla.querySelector("tbody");
@@ -1043,6 +1121,7 @@ $columnas = [
         });
         numerarFilas();
         mostrarVacio();
+        totalizarDocumento();
         aviso.textContent = "";
         var celdaCantidad = primera ? primera.children[5] : null;
         if (celdaCantidad) {
@@ -1364,6 +1443,9 @@ $columnas = [
         }
         volverAlCuerpo();
     });
+    if (tabla.getAttribute("data-editable") === "1") {
+        totalizarDocumento();
+    }
     if (tabla.getAttribute("data-editable") === "1" && !tabla.querySelector("tbody tr")) {
         agregarLinea();
     } else {

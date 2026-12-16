@@ -1,4 +1,7 @@
 function ponerMayusculas(campo) {
+    if (campo.hasAttribute("data-minusculas") || campo.classList.contains("clave-oculta")) {
+        return;
+    }
     const tipo = (campo.getAttribute("type") || "text").toLowerCase();
     if (["password", "hidden", "checkbox", "radio", "file", "button", "submit", "reset", "range", "color", "date", "time"].includes(tipo)) {
         return;
@@ -191,6 +194,16 @@ document.addEventListener("keydown", (evento) => {
         }
         return;
     }
+    const mesaAbierta = document.getElementById("mesa-abierta");
+    if (mesaAbierta && !mesaAbierta.classList.contains("d-none")) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        const volverMesa = document.getElementById("cerrar-mesa");
+        if (volverMesa) {
+            volverMesa.click();
+        }
+        return;
+    }
     const volver = document.querySelector(".app-content [data-volver]");
     evento.preventDefault();
     evento.stopPropagation();
@@ -324,6 +337,55 @@ document.addEventListener("click", (evento) => {
     };
     setTimeout(soltar, 4000);
     marco.src = url + (url.includes("?") ? "&" : "?") + "_=" + Date.now();
+});
+
+async function prepararPdfComprobante(origen) {
+    const respuesta = await fetch(origen, { credentials: "same-origin" });
+    const tipo = respuesta.headers.get("content-type") || "";
+    if (!respuesta.ok || !tipo.includes("pdf")) {
+        throw new Error("pdf");
+    }
+    return respuesta.blob();
+}
+
+document.addEventListener("click", async (evento) => {
+    const enlace = evento.target.closest("[data-whatsapp-enlace]");
+    const boton = enlace || evento.target.closest("[data-whatsapp-pdf]");
+    if (!boton || boton.disabled) {
+        return;
+    }
+    evento.preventDefault();
+    const origen = boton.getAttribute("data-pdf") || "";
+    const destino = boton.getAttribute("data-destino") || boton.getAttribute("data-respaldo") || "";
+    boton.disabled = true;
+    try {
+        const blob = await prepararPdfComprobante(origen);
+        if (enlace) {
+            if (destino !== "") {
+                window.open(destino, "_blank", "noopener");
+            }
+            return;
+        }
+        const nombre = boton.getAttribute("data-nombre") || "comprobante.pdf";
+        const texto = boton.getAttribute("data-texto") || "";
+        const archivo = new File([blob], nombre, { type: "application/pdf" });
+        if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+            await navigator.share({ files: [archivo], text: texto, title: nombre });
+            return;
+        }
+        if (destino !== "") {
+            window.open(destino, "_blank", "noopener");
+        }
+    } catch (error) {
+        if (error && error.name === "AbortError") {
+            return;
+        }
+        if (destino !== "") {
+            window.open(destino, "_blank", "noopener");
+        }
+    } finally {
+        boton.disabled = false;
+    }
 });
 
 document.addEventListener("keydown", (evento) => {

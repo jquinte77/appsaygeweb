@@ -1,6 +1,8 @@
 <?php
 $datos = $formularioUsuario['datos'];
 $errores = $formularioUsuario['errores'];
+$vendedores = $formularioUsuario['vendedores'] ?? [];
+$vendedorActual = (int) ($datos['vendedor'] ?? 0);
 $idUsuario = (int) ($formularioUsuario['id'] ?? -1);
 $esEdicion = $idUsuario >= 0;
 ?>
@@ -37,9 +39,19 @@ $esEdicion = $idUsuario >= 0;
                         <label for="cargo" class="form-label">Cargo</label>
                         <input class="form-control form-control-sm" id="cargo" name="cargo" maxlength="20" value="<?= htmlspecialchars($datos['cargo'], ENT_QUOTES, 'UTF-8') ?>">
                     </div>
+                    <div class="col-md-5">
+                        <label for="vendedor" class="form-label">Vendedor</label>
+                        <select class="form-select form-select-sm" id="vendedor" name="vendedor">
+                            <option value="0"<?= $vendedorActual === 0 ? ' selected' : '' ?>>Sin vendedor</option>
+                            <?php foreach ($vendedores as $vendedor): ?>
+                                <?php $codigoVendedor = (int) $vendedor['id']; ?>
+                                <option value="<?= $codigoVendedor ?>"<?= $vendedorActual === $codigoVendedor ? ' selected' : '' ?>><?= htmlspecialchars($codigoVendedor . ' - ' . $vendedor['nombre'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <div class="col-md-4">
                         <label for="clave" class="form-label">Clave</label>
-                        <input class="form-control form-control-sm" id="clave" name="clave" type="password" maxlength="72" autocomplete="new-password" placeholder="<?= $esEdicion ? 'En blanco conserva la clave' : '' ?>">
+                        <input class="form-control form-control-sm clave-oculta" id="clave" name="clave" type="text" maxlength="72" data-minusculas autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="<?= $esEdicion ? 'En blanco conserva la clave' : '' ?>">
                     </div>
                     <div class="col-md-3 d-flex align-items-end">
                         <div class="form-check mb-1">

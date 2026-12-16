@@ -232,7 +232,7 @@ function crearSucursal($conexion, int $empresa, array $datos, string $usuario): 
             WHERE iCodEmp = ?';
     $resultado = sqlsrv_query($conexion, $sql, parametrosDeSucursal($empresa, $datos, $usuario, true));
     if ($resultado === false) {
-        return ['ok' => false, 'mensaje' => 'No se pudo registrar la sucursal.'];
+        return ['ok' => false, 'mensaje' => mensajeConDetalleSql('No se pudo registrar la sucursal.')];
     }
     $fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC);
     sqlsrv_free_stmt($resultado);
@@ -258,7 +258,7 @@ function modificarSucursal($conexion, int $empresa, int $id, array $datos, strin
     $parametros[] = $id;
     $resultado = sqlsrv_query($conexion, $sql, $parametros);
     if ($resultado === false) {
-        return ['ok' => false, 'mensaje' => 'No se pudo modificar la sucursal.'];
+        return ['ok' => false, 'mensaje' => mensajeConDetalleSql('No se pudo modificar la sucursal.')];
     }
     $cambiados = sqlsrv_rows_affected($resultado);
     sqlsrv_free_stmt($resultado);
@@ -292,6 +292,62 @@ function parametrosDeSucursal(int $empresa, array $datos, string $usuario, bool 
     }
 
     return array_merge($comunes, [$empresa]);
+}
+
+function mensajeConDetalleSql(string $mensaje): string
+{
+    $errores = sqlsrv_errors(SQLSRV_ERR_ERRORS);
+    if (!is_array($errores)) {
+        return $mensaje;
+    }
+    $textos = [];
+    foreach ($errores as $error) {
+        $texto = trim((string) ($error['message'] ?? ''));
+        if ($texto !== '' && !in_array($texto, $textos, true)) {
+            $textos[] = $texto;
+        }
+    }
+    if ($textos === []) {
+        return $mensaje;
+    }
+
+    $completo = $mensaje . ' ' . implode(' ', $textos);
+    guardarErrorTecnico($completo);
+
+    return $completo;
+}
+
+function archivoDeErroresTecnicos(): string
+{
+    return dirname(__DIR__) . '/registros/errores.log';
+}
+
+function guardarErrorTecnico(string $mensaje): void
+{
+    $mensaje = trim(preg_replace('/\s+/u', ' ', $mensaje) ?? '');
+    if ($mensaje === '') {
+        return;
+    }
+    $directorio = dirname(archivoDeErroresTecnicos());
+    if (!is_dir($directorio) && !mkdir($directorio, 0775, true) && !is_dir($directorio)) {
+        return;
+    }
+    $linea = date('Y-m-d H:i:s') . ' | ' . $mensaje . PHP_EOL;
+    file_put_contents(archivoDeErroresTecnicos(), $linea, FILE_APPEND | LOCK_EX);
+}
+
+function leerErroresTecnicos(int $limite = 20): array
+{
+    $archivo = archivoDeErroresTecnicos();
+    if (!is_file($archivo)) {
+        return [];
+    }
+    $lineas = file($archivo, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if (!is_array($lineas)) {
+        return [];
+    }
+
+    return array_reverse(array_slice($lineas, -max(1, $limite)));
 }
 
 function urlListadoSucursales(string $opcion, int $empresa, int $pagina): string

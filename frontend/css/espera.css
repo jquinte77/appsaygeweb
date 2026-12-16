@@ -12,6 +12,14 @@
     display: none !important;
 }
 
+.clave-oculta {
+    -webkit-text-security: disc;
+}
+
+.clave-oculta.clave-visible {
+    -webkit-text-security: none;
+}
+
 .espera-caja {
     display: flex;
     flex-direction: column;

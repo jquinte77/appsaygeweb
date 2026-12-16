@@ -114,6 +114,7 @@ $lineas = $datos['lineas'] ?? [lineaEnBlancoIngreso()];
                         'moneda' => '',
                         'tipoIgv' => '',
                     ];
+                    $cuerpoTasaIgv = (float) ($formularioAlmacen['tasaIgv'] ?? 18);
                     require __DIR__ . '/cuerpo_documento.php';
                     ?>
                 <?php else: ?>

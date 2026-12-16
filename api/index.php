@@ -61,7 +61,7 @@ if ($ruta === 'usuarios' && $metodo === 'GET' && array_key_exists('id', $_GET) &
 }
 
 if ($ruta === 'usuarios' && $metodo === 'GET') {
-    responder(UsuariosControlador::listar($_GET));
+    responder(UsuariosControlador::listar($_GET, (int) ($usuario['id'] ?? -1)));
 }
 
 if ($ruta === 'usuarios' && $metodo === 'POST' && array_key_exists('id', $entrada) && $entrada['id'] !== '') {

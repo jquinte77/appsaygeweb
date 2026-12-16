@@ -203,8 +203,18 @@ function condicionesDeAlmacen(array $filtros, int $movimiento, int $sucursal): a
 
 function textoDeFechaAlmacen(mixed $valor): string
 {
+    return textoDeFecha($valor, 'd/m/Y');
+}
+
+function textoDeFechaListado(mixed $valor): string
+{
+    return textoDeFecha($valor, 'd/m/y');
+}
+
+function textoDeFecha(mixed $valor, string $formato): string
+{
     if ($valor instanceof DateTimeInterface) {
-        return $valor->format('d/m/Y');
+        return $valor->format($formato);
     }
     $texto = trim((string) $valor);
     if ($texto === '') {
@@ -212,7 +222,7 @@ function textoDeFechaAlmacen(mixed $valor): string
     }
     $fecha = date_create($texto);
 
-    return $fecha === false ? $texto : $fecha->format('d/m/Y');
+    return $fecha === false ? $texto : $fecha->format($formato);
 }
 
 function textoDeNumeroAlmacen(mixed $serie, mixed $numero): string

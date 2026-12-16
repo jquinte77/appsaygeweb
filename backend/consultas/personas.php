@@ -2,9 +2,13 @@
 
 function filtrosDePersonas(array $entrada): array
 {
-    $estado = (string) ($entrada['estado'] ?? '');
-    if ($estado !== '1' && $estado !== '0') {
-        $estado = '';
+    if (!array_key_exists('estado', $entrada)) {
+        $estado = '1';
+    } else {
+        $estado = (string) $entrada['estado'];
+        if ($estado !== '1' && $estado !== '0') {
+            $estado = '';
+        }
     }
 
     return [

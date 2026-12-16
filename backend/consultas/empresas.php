@@ -85,10 +85,158 @@ function datosDeEmpresaPdf($conexion): array
     $empresa = $sede === null ? null : buscarEmpresa($conexion, (int) $sede['empresa']);
 
     return [
+        'id' => (int) ($empresa['id'] ?? 0),
         'razon' => (string) ($empresa['datos']['razon'] ?? ''),
+        'comercial' => (string) ($empresa['datos']['comercial'] ?? ''),
         'ruc' => (string) ($empresa['datos']['ruc'] ?? ''),
+        'direccion' => (string) ($empresa['datos']['direccion'] ?? ''),
+        'departamento' => (string) ($empresa['datos']['departamento'] ?? ''),
+        'provincia' => (string) ($empresa['datos']['provincia'] ?? ''),
+        'distrito' => (string) ($empresa['datos']['distrito'] ?? ''),
         'sede' => (string) ($sede['nombre'] ?? ''),
     ];
+}
+
+function carpetaDeLogos(): string
+{
+    return dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'logos';
+}
+
+function archivoLogoEmpresa(int $id): string
+{
+    return carpetaDeLogos() . DIRECTORY_SEPARATOR . $id . '.jpg';
+}
+
+function logoDesdeArchivo(?array $archivo, bool $quitar): array
+{
+    if ($archivo === null || (int) ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return ['ok' => true, 'accion' => $quitar ? 'quitar' : 'nada'];
+    }
+    if ((int) $archivo['error'] !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'mensaje' => 'No se pudo leer el logo.'];
+    }
+    if ((int) ($archivo['size'] ?? 0) > 1500000) {
+        return ['ok' => false, 'mensaje' => 'El logo debe pesar menos de 1.5 MB.'];
+    }
+    $temporal = (string) ($archivo['tmp_name'] ?? '');
+    if ($temporal === '' || !is_uploaded_file($temporal)) {
+        return ['ok' => false, 'mensaje' => 'No se pudo leer el logo.'];
+    }
+    $jpeg = jpegDesdeImagen($temporal);
+    if ($jpeg === null) {
+        return ['ok' => false, 'mensaje' => 'El logo debe ser una imagen JPG, PNG, GIF o WEBP.'];
+    }
+
+    return ['ok' => true, 'accion' => 'guardar', 'jpeg' => $jpeg];
+}
+
+function jpegDesdeImagen(string $archivo): ?string
+{
+    $info = @getimagesize($archivo);
+    if ($info === false || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)) {
+        return null;
+    }
+    $origen = @imagecreatefromstring((string) file_get_contents($archivo));
+    if ($origen === false) {
+        return null;
+    }
+    $ancho = imagesx($origen);
+    $alto = imagesy($origen);
+    $maximo = 640;
+    $destino = $origen;
+    if ($ancho > $maximo || $alto > $maximo) {
+        $escala = min($maximo / $ancho, $maximo / $alto);
+        $nuevoAncho = max(1, (int) round($ancho * $escala));
+        $nuevoAlto = max(1, (int) round($alto * $escala));
+        $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
+        $blanco = imagecolorallocate($destino, 255, 255, 255);
+        imagefilledrectangle($destino, 0, 0, $nuevoAncho, $nuevoAlto, $blanco);
+        imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
+        imagedestroy($origen);
+    }
+    ob_start();
+    $ok = imagejpeg($destino, null, 85);
+    $jpeg = ob_get_clean();
+    imagedestroy($destino);
+    if ($ok !== true || !is_string($jpeg) || $jpeg === '') {
+        return null;
+    }
+
+    return $jpeg;
+}
+
+function guardarLogoEmpresa(int $id, string $jpeg): bool
+{
+    if ($id < 0 || $jpeg === '') {
+        return false;
+    }
+    $carpeta = carpetaDeLogos();
+    if (!is_dir($carpeta) && !mkdir($carpeta, 0775, true) && !is_dir($carpeta)) {
+        return false;
+    }
+
+    return file_put_contents(archivoLogoEmpresa($id), $jpeg) !== false;
+}
+
+function quitarLogoEmpresa(int $id): void
+{
+    $archivo = archivoLogoEmpresa($id);
+    if ($id >= 0 && is_file($archivo)) {
+        unlink($archivo);
+    }
+}
+
+function jpegDeLogoEmpresa(int $id): ?array
+{
+    $archivo = archivoLogoEmpresa($id);
+    if ($id < 0 || !is_file($archivo)) {
+        return null;
+    }
+    $datos = file_get_contents($archivo);
+    if (!is_string($datos) || $datos === '') {
+        return null;
+    }
+    $medidas = medidasDeJpeg($datos);
+    if ($medidas === null) {
+        return null;
+    }
+
+    return ['datos' => $datos, 'ancho' => $medidas[0], 'alto' => $medidas[1]];
+}
+
+function medidasDeJpeg(string $datos): ?array
+{
+    if (strlen($datos) < 4 || substr($datos, 0, 2) !== "\xFF\xD8") {
+        return null;
+    }
+    $cursor = 2;
+    $total = strlen($datos);
+    while ($cursor + 8 < $total) {
+        if ($datos[$cursor] !== "\xFF") {
+            return null;
+        }
+        $marca = ord($datos[$cursor + 1]);
+        if ($marca === 0xD8 || $marca === 0x01 || ($marca >= 0xD0 && $marca <= 0xD9)) {
+            $cursor += 2;
+            continue;
+        }
+        $largo = (ord($datos[$cursor + 2]) << 8) + ord($datos[$cursor + 3]);
+        if ($largo < 2 || $cursor + 2 + $largo > $total) {
+            return null;
+        }
+        if ($marca >= 0xC0 && $marca <= 0xC3) {
+            $alto = (ord($datos[$cursor + 5]) << 8) + ord($datos[$cursor + 6]);
+            $ancho = (ord($datos[$cursor + 7]) << 8) + ord($datos[$cursor + 8]);
+            if ($ancho < 1 || $alto < 1) {
+                return null;
+            }
+
+            return [$ancho, $alto];
+        }
+        $cursor += 2 + $largo;
+    }
+
+    return null;
 }
 
 function nombreDeEmpresaVisible($conexion): string
@@ -237,6 +385,38 @@ function modificarEmpresa($conexion, int $id, array $datos): array
     }
 
     return ['ok' => true, 'id' => $id];
+}
+
+function certificadoDeEmpresa($conexion, int $id): array
+{
+    if ($id < 0) {
+        return ['ok' => false, 'mensaje' => 'La empresa no tiene certificado.'];
+    }
+
+    $resultado = sqlsrv_query(
+        $conexion,
+        'SELECT CertBase64, ClaveCert FROM Empresas WHERE iCodEmp = ?',
+        [$id]
+    );
+    if ($resultado === false) {
+        return ['ok' => false, 'mensaje' => 'No se pudo leer el certificado de la empresa.'];
+    }
+    $fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC);
+    sqlsrv_free_stmt($resultado);
+    if ($fila === null || $fila === false) {
+        return ['ok' => false, 'mensaje' => 'No se encontro la empresa.'];
+    }
+
+    $base64 = preg_replace('/\s+/', '', trim((string) ($fila['CertBase64'] ?? ''))) ?? '';
+    $clave = (string) ($fila['ClaveCert'] ?? '');
+    if ($base64 === '') {
+        return ['ok' => false, 'mensaje' => 'La empresa no tiene certificado.'];
+    }
+    if ($clave === '') {
+        return ['ok' => false, 'mensaje' => 'La empresa no tiene la clave del certificado.'];
+    }
+
+    return ['ok' => true, 'base64' => $base64, 'clave' => $clave];
 }
 
 function urlListadoEmpresas(string $opcion, int $pagina): string

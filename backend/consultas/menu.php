@@ -190,7 +190,8 @@ function opcionDeUsuario($conexion, string $id): ?array
 
     $ruta = trim((string) ($fila['FrmShowWebMVC'] ?? ''));
     $navegable = (int) $fila['bWeb'] === 1 && (int) $fila['bActivo'] === 1;
-    if (!$navegable || strcasecmp($ruta, 'Registro/SGUsuario') !== 0) {
+    $esPantalla = $id === '0207' || strcasecmp($ruta, 'Registro/SGUsuario') === 0;
+    if (!$navegable || !$esPantalla) {
         return null;
     }
 
@@ -396,6 +397,39 @@ function listarAccesosPanel($conexion): array
     });
 
     return $accesos;
+}
+
+function opcionDeKardex($conexion, string $id): ?array
+{
+    $id = trim($id);
+    if ($id !== '0306') {
+        return null;
+    }
+
+    $sql = "SELECT TOP 1 NombreOpcionMenu, FrmShowWebMVC,
+                   CAST(bWeb AS int) AS bWeb, CAST(bActivo AS int) AS bActivo
+            FROM OpcionesMenu
+            WHERE Usuario = 'ROOT' AND IDOpcionMenu = ?";
+    $resultado = sqlsrv_query($conexion, $sql, [$id]);
+    if ($resultado === false) {
+        return null;
+    }
+
+    $fila = sqlsrv_fetch_array($resultado, SQLSRV_FETCH_ASSOC);
+    sqlsrv_free_stmt($resultado);
+    if ($fila === null || $fila === false) {
+        return null;
+    }
+
+    $ruta = trim((string) ($fila['FrmShowWebMVC'] ?? ''));
+    if ((int) $fila['bWeb'] !== 1 || (int) $fila['bActivo'] !== 1 || strcasecmp($ruta, 'Almacen/Kardex') !== 0) {
+        return null;
+    }
+
+    return [
+        'id' => $id,
+        'nombre' => trim((string) $fila['NombreOpcionMenu']),
+    ];
 }
 
 function nombreVisibleDeMenu(string $nombre): string

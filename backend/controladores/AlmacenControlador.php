@@ -51,6 +51,7 @@ class AlmacenControlador
                 'clase' => (int) $menu['clase'],
                 'tipo' => (int) $menu['tipo'],
                 'errores' => $series === [] ? ['No hay una serie configurada para este documento.'] : [],
+                'tasaIgv' => tasaIgvDeSede($conexion, $sede),
             ]);
         });
     }
@@ -217,7 +218,7 @@ class AlmacenControlador
         return [
             'id' => (int) $fila['iCodDoc'],
             'numero' => textoDeNumeroAlmacen($fila['siSerie'] ?? 0, $fila['iNumDoc'] ?? 0),
-            'fecha' => textoDeFechaAlmacen($fila['sdFecDoc'] ?? ''),
+            'fecha' => textoDeFechaListado($fila['sdFecDoc'] ?? ''),
             'sucursal' => trim((string) ($fila['sucursal'] ?? '')),
             'motivo' => trim((string) ($fila['vMotivo'] ?? '')),
             'total' => textoDeTotalAlmacen($fila['nTotal'] ?? null),

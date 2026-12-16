@@ -16,6 +16,7 @@ $avisoTipCam = '';
 $avisoNivel2 = '';
 $avisoNivel1 = '';
 $avisoArticulo = '';
+$avisoKardex = '';
 $avisoAlmacen = '';
 $avisoSerie = '';
 $avisoReporte = '';
@@ -45,6 +46,10 @@ $formularioAlmacen = null;
 $formularioProforma = null;
 $formularioVenta = null;
 $formularioArticulo = null;
+$listadoProductosKardex = null;
+$productoKardex = null;
+$movimientosKardex = null;
+$stockKardex = null;
 
 $opcionRespuesta = OpcionControlador::mostrar($opcionActual);
 $opcion = $opcionRespuesta['cuerpo'];
@@ -52,7 +57,45 @@ if (($opcion['tipo'] ?? '') === '') {
     $opcion = ['tipo' => 'vacia', 'nombre' => 'Opcion no disponible', 'ruta' => ''];
 }
 
-if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
+if ($opcion['tipo'] === 'pedidos' && $accion === 'mesa') {
+    responder(PedidosControlador::mesa((int) ($_GET['numero'] ?? 0), (string) ($_GET['ventana'] ?? ''), (int) ($_GET['sala'] ?? 0)));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'soltar-mesa') {
+    responder(PedidosControlador::soltar(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'pulso-mesa') {
+    responder(PedidosControlador::pulso(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $accion === 'impresora') {
+    responder(PedidosControlador::impresora());
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar-impresora') {
+    responder(PedidosControlador::guardarImpresora(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'enviar-comanda') {
+    responder(PedidosControlador::enviarComanda(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'enviar-precuenta') {
+    responder(PedidosControlador::enviarPrecuenta(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'nota-venta') {
+    responder(PedidosControlador::notaVenta(entradaJson(), $sedeSesion, $usuarioSesion));
+} elseif ($opcion['tipo'] === 'pedidos' && $accion === 'comanda') {
+    $ticket = PedidosControlador::comanda((int) ($_GET['numero'] ?? 0), (int) ($_GET['sala'] ?? 0));
+    if (!($ticket['cuerpo']['ok'] ?? false)) {
+        http_response_code((int) ($ticket['codigo'] ?? 500));
+        header('Content-Type: text/plain; charset=utf-8');
+        echo (string) ($ticket['cuerpo']['mensaje'] ?? 'No se pudo imprimir la comanda.');
+        exit;
+    }
+    $comanda = $ticket['cuerpo'];
+    $salaComanda = trim((string) ($_GET['sala'] ?? ''));
+    require __DIR__ . '/frontend/vistas/comanda_ticket.php';
+    exit;
+} elseif ($opcion['tipo'] === 'pedidos' && $accion === 'buscar-platos') {
+    responder(PedidosControlador::buscarPlatos((string) ($_GET['q'] ?? ''), $sedeSesion));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'extraer-platos') {
+    responder(PedidosControlador::extraer(entradaJson(), $sedeSesion, $usuarioSesion));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'cantidad') {
+    responder(PedidosControlador::cantidad(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'eliminar-plato') {
+    responder(PedidosControlador::eliminar(entradaJson()));
+} elseif ($opcion['tipo'] === 'pedidos' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'guardar-observacion') {
+    responder(PedidosControlador::observacion(entradaJson()));
+} elseif ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     responder(PersonasControlador::consultarDocumento((string) ($_GET['numero'] ?? '')));
 } elseif ($opcion['tipo'] === 'personas' && $_SERVER['REQUEST_METHOD'] === 'POST' && ($accion === 'guardar' || $accion === 'actualizar')) {
     $id = (int) ($_POST['id'] ?? 0);
@@ -170,7 +213,7 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     if (!($usuario['cuerpo']['ok'] ?? false)) {
         $avisoUsuario = $usuario['cuerpo']['mensaje'] ?? 'No se encontro el usuario.';
         $avisoTipo = 'danger';
-        $listadoUsuarios = UsuariosControlador::listar($_GET)['cuerpo'];
+        $listadoUsuarios = UsuariosControlador::listar($_GET, (int) ($usuarioSesion['id'] ?? -1))['cuerpo'];
     } else {
         $formularioUsuario = [
             'id' => $usuario['cuerpo']['id'],
@@ -179,7 +222,7 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
         ];
     }
 } elseif ($opcion['tipo'] === 'usuarios') {
-    $listadoUsuarios = UsuariosControlador::listar($_GET)['cuerpo'];
+    $listadoUsuarios = UsuariosControlador::listar($_GET, (int) ($usuarioSesion['id'] ?? -1))['cuerpo'];
     iniciarSesion();
     $avisoUsuario = (string) ($_SESSION['aviso_usuario'] ?? '');
     $avisoTipo = (string) ($_SESSION['aviso_tipo'] ?? 'success');
@@ -437,6 +480,52 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     $avisoArticulo = (string) ($_SESSION['aviso_articulo'] ?? '');
     $avisoTipo = (string) ($_SESSION['aviso_tipo'] ?? 'success');
     unset($_SESSION['aviso_articulo'], $_SESSION['aviso_tipo']);
+} elseif ($opcion['tipo'] === 'kardex' && $accion === 'ver') {
+    $producto = KardexControlador::ver((int) ($_GET['id'] ?? 0), (string) ($_GET['codigo'] ?? ''), $_GET);
+    if ($producto['cuerpo']['ok'] ?? false) {
+        $productoKardex = $producto['cuerpo'];
+    } else {
+        $avisoKardex = $producto['cuerpo']['mensaje'] ?? 'No se encontro el producto.';
+        $avisoTipo = 'danger';
+        $listadoProductosKardex = KardexControlador::listar($_GET)['cuerpo'];
+    }
+} elseif ($opcion['tipo'] === 'kardex' && $accion === 'kardex') {
+    $movimientos = KardexControlador::kardex((int) ($_GET['id'] ?? 0), (string) ($_GET['codigo'] ?? ''), $_GET);
+    if ($movimientos['cuerpo']['ok'] ?? false) {
+        $movimientosKardex = $movimientos['cuerpo'];
+    } else {
+        $avisoKardex = $movimientos['cuerpo']['mensaje'] ?? 'No se pudo leer el kardex.';
+        $avisoTipo = 'danger';
+        $producto = KardexControlador::ver((int) ($_GET['id'] ?? 0), (string) ($_GET['codigo'] ?? ''), $_GET);
+        if ($producto['cuerpo']['ok'] ?? false) {
+            $movimientosKardex = [
+                'producto' => $producto['cuerpo']['producto'],
+                'filas' => [],
+                'total' => 0,
+                'filtros' => $producto['cuerpo']['filtros'],
+            ];
+        } else {
+            $listadoProductosKardex = KardexControlador::listar($_GET)['cuerpo'];
+        }
+    }
+} elseif ($opcion['tipo'] === 'kardex' && $accion === 'stock-sede') {
+    responder(KardexControlador::stockSedes((int) ($_GET['id'] ?? 0), $opcionActual));
+} elseif ($opcion['tipo'] === 'kardex' && $accion === 'stock') {
+    $stock = KardexControlador::stock((int) ($_GET['id'] ?? 0), (string) ($_GET['codigo'] ?? ''), $_GET);
+    if ($stock['cuerpo']['ok'] ?? false) {
+        $stockKardex = $stock['cuerpo'];
+    } else {
+        $avisoKardex = $stock['cuerpo']['mensaje'] ?? 'No se pudo leer el stock.';
+        $avisoTipo = 'danger';
+        $producto = KardexControlador::ver((int) ($_GET['id'] ?? 0), (string) ($_GET['codigo'] ?? ''), $_GET);
+        if ($producto['cuerpo']['ok'] ?? false) {
+            $productoKardex = $producto['cuerpo'];
+        } else {
+            $listadoProductosKardex = KardexControlador::listar($_GET)['cuerpo'];
+        }
+    }
+} elseif ($opcion['tipo'] === 'kardex') {
+    $listadoProductosKardex = KardexControlador::listar($_GET)['cuerpo'];
 } elseif ($opcion['tipo'] === 'almacen' && $accion === 'articulos') {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(AlmacenControlador::buscarArticulos($_GET, $sedeSesion), JSON_UNESCAPED_UNICODE);
@@ -514,6 +603,7 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
             'clase' => (int) ($preparado['cuerpo']['clase'] ?? 0),
             'tipo' => (int) ($preparado['cuerpo']['tipo'] ?? 0),
             'sucursal' => $sedeSesion['nombre'],
+            'tasaIgv' => (float) ($preparado['cuerpo']['tasaIgv'] ?? 18),
         ];
     }
 } elseif ($opcion['tipo'] === 'almacen') {
@@ -528,6 +618,56 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     responder(VentasControlador::cambiarImporte($_POST, $opcionActual, $sedeSesion));
 } elseif ($opcion['tipo'] === 'ventas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'cambiar-unidad') {
     responder(VentasControlador::cambiarUnidad($_POST, $opcionActual, $sedeSesion));
+} elseif ($opcion['tipo'] === 'ventas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'anular-sunat') {
+    $anulacion = VentasControlador::anular($_POST, $opcionActual, $sedeSesion);
+    iniciarSesion();
+    $_SESSION['aviso_almacen'] = (string) ($anulacion['cuerpo']['mensaje'] ?? 'No se pudo anular el documento.');
+    $_SESSION['aviso_tipo'] = ($anulacion['cuerpo']['ok'] ?? false) ? 'success' : 'danger';
+    $regreso = 'pagina.php?opcion=' . rawurlencode($opcionActual);
+    $idAnulacion = trim((string) ($_POST['id'] ?? ''));
+    if ($idAnulacion !== '') {
+        $regreso .= '&accion=ver&id=' . rawurlencode($idAnulacion);
+    }
+    header('Location: ' . $regreso);
+    exit;
+} elseif ($opcion['tipo'] === 'ventas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'estado-sunat') {
+    $estadoSunat = VentasControlador::estado($_POST, $opcionActual, $sedeSesion);
+    iniciarSesion();
+    $_SESSION['aviso_almacen'] = (string) ($estadoSunat['cuerpo']['mensaje'] ?? 'No se pudo consultar el estado en SUNAT.');
+    $_SESSION['aviso_tipo'] = ($estadoSunat['cuerpo']['ok'] ?? false) ? 'success' : 'danger';
+    $regreso = 'pagina.php?opcion=' . rawurlencode($opcionActual);
+    $idEstado = trim((string) ($_POST['id'] ?? ''));
+    if ($idEstado !== '') {
+        $regreso .= '&accion=ver&id=' . rawurlencode($idEstado);
+    }
+    header('Location: ' . $regreso);
+    exit;
+} elseif ($opcion['tipo'] === 'ventas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'enviar-sunat') {
+    $envio = VentasControlador::enviar($_POST, $opcionActual, $sedeSesion);
+    iniciarSesion();
+    $_SESSION['aviso_almacen'] = (string) ($envio['cuerpo']['mensaje'] ?? 'No se pudo enviar el comprobante a SUNAT.');
+    $_SESSION['aviso_tipo'] = ($envio['cuerpo']['ok'] ?? false) ? 'success' : 'danger';
+    $regreso = 'pagina.php?opcion=' . rawurlencode($opcionActual);
+    $idEnvio = trim((string) ($_POST['id'] ?? ''));
+    if ($idEnvio !== '') {
+        $regreso .= '&accion=ver&id=' . rawurlencode($idEnvio);
+    }
+    header('Location: ' . $regreso);
+    exit;
+} elseif ($opcion['tipo'] === 'ventas' && $accion === 'xml-sunat' && isset($_GET['id']) && $_GET['id'] !== '') {
+    $xml = VentasControlador::xml((string) $_GET['id'], $opcionActual, $sedeSesion);
+    if (($xml['tipo'] ?? '') === 'zip') {
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="' . $xml['nombre'] . '"');
+        header('Content-Length: ' . strlen((string) $xml['contenido']));
+        echo $xml['contenido'];
+        exit;
+    }
+    iniciarSesion();
+    $_SESSION['aviso_almacen'] = (string) ($xml['cuerpo']['mensaje'] ?? 'No se pudo crear el XML de SUNAT.');
+    $_SESSION['aviso_tipo'] = 'danger';
+    header('Location: pagina.php?opcion=' . rawurlencode($opcionActual));
+    exit;
 } elseif ($opcion['tipo'] === 'ventas' && $accion === 'imprimir' && isset($_GET['id']) && $_GET['id'] !== '') {
     $pdf = VentasControlador::imprimir((string) $_GET['id'], $opcionActual, $sedeSesion);
     if (($pdf['tipo'] ?? '') === 'pdf') {
@@ -542,6 +682,14 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
     $_SESSION['aviso_tipo'] = 'danger';
     header('Location: pagina.php?opcion=' . rawurlencode($opcionActual));
     exit;
+} elseif ($opcion['tipo'] === 'ventas' && $_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'grabar') {
+    $guardado = VentasControlador::grabar(entradaJson(), $opcionActual, $sedeSesion, $usuarioSesion);
+    if ($guardado['cuerpo']['ok'] ?? false) {
+        iniciarSesion();
+        $_SESSION['aviso_almacen'] = (string) ($guardado['cuerpo']['mensaje'] ?? 'Se grabo el documento.');
+        $_SESSION['aviso_tipo'] = 'success';
+    }
+    responder($guardado);
 } elseif ($opcion['tipo'] === 'ventas' && $accion === 'consultar-cliente') {
     responder(VentasControlador::consultarCliente((string) ($_GET['numero'] ?? '')));
 } elseif ($opcion['tipo'] === 'ventas' && ($accion === 'editar' || $accion === 'ver') && isset($_GET['id']) && $_GET['id'] !== '') {
@@ -551,6 +699,10 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
         $avisoTipo = 'danger';
         $listadoVentas = VentasControlador::listar($_GET, $sedeSesion)['cuerpo'];
     } else {
+        iniciarSesion();
+        $avisoAlmacen = (string) ($_SESSION['aviso_almacen'] ?? '');
+        $avisoTipo = (string) ($_SESSION['aviso_tipo'] ?? 'success');
+        unset($_SESSION['aviso_almacen'], $_SESSION['aviso_tipo']);
         $formularioVenta = [
             'id' => (string) ($preparado['cuerpo']['id'] ?? ''),
             'modo' => (string) ($preparado['cuerpo']['modo'] ?? 'ver'),
@@ -575,6 +727,7 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
             'clase' => (int) ($preparado['cuerpo']['clase'] ?? 0),
             'tipo' => (int) ($preparado['cuerpo']['tipo'] ?? 0),
             'sucursalId' => (int) ($preparado['cuerpo']['sucursalId'] ?? 0),
+            'tasaIgv' => (float) ($preparado['cuerpo']['tasaIgv'] ?? 18),
         ];
     }
 } elseif ($opcion['tipo'] === 'compras') {
@@ -588,6 +741,7 @@ if ($opcion['tipo'] === 'personas' && $accion === 'consultar-documento') {
         'clase' => (int) ($preparado['cuerpo']['clase'] ?? 0),
         'tipo' => (int) ($preparado['cuerpo']['tipo'] ?? 0),
         'sucursalId' => (int) ($preparado['cuerpo']['sucursalId'] ?? ($sedeSesion['id'] ?? 0)),
+        'tasaIgv' => (float) ($preparado['cuerpo']['tasaIgv'] ?? 18),
     ];
 } elseif ($opcion['tipo'] === 'ventas') {
     $listadoVentas = VentasControlador::listar($_GET, $sedeSesion)['cuerpo'];
@@ -741,6 +895,16 @@ if ($listadoAlmacen !== null && !isset($listadoAlmacen['filas'])) {
     ];
 }
 
+if ($listadoProductosKardex !== null && !isset($listadoProductosKardex['filas'])) {
+    $avisoKardex = $listadoProductosKardex['mensaje'] ?? 'No se pudo cargar el listado.';
+    $avisoTipo = 'danger';
+    $listadoProductosKardex = [
+        'filas' => [],
+        'total' => 0,
+        'filtros' => filtrosDeProductosKardex($_GET),
+    ];
+}
+
 if ($listadoArticulos !== null && !isset($listadoArticulos['filas'])) {
     $avisoArticulo = $listadoArticulos['mensaje'] ?? 'No se pudo cargar el listado.';
     $listadoArticulos = [
@@ -837,6 +1001,15 @@ if ($listadoNivel2 !== null && !isset($listadoNivel2['filas'])) {
     ];
 }
 
+if ($formularioUsuario !== null) {
+    $catalogoVendedores = conBase(function ($conexion) use ($formularioUsuario): array {
+        return respuestaOk([
+            'vendedores' => listarVendedores($conexion, (int) ($formularioUsuario['datos']['vendedor'] ?? 0)),
+        ]);
+    });
+    $formularioUsuario['vendedores'] = $catalogoVendedores['cuerpo']['vendedores'] ?? [];
+}
+
 if ($listadoUsuarios !== null && !isset($listadoUsuarios['filas'])) {
     $avisoUsuario = $listadoUsuarios['mensaje'] ?? 'No se pudo cargar el listado.';
     $avisoTipo = 'danger';
@@ -912,6 +1085,22 @@ if ($formularioDirecciones !== null) {
     $tituloPagina = $opcion['nombre'];
     $miga = $opcion['nombre'];
     $vistaContenido = __DIR__ . '/frontend/vistas/ventas.php';
+} elseif ($movimientosKardex !== null) {
+    $tituloPagina = 'Kardex ' . ($movimientosKardex['producto']['descripcion'] ?? '');
+    $miga = $opcion['nombre'];
+    $vistaContenido = __DIR__ . '/frontend/vistas/kardex_movimientos.php';
+} elseif ($stockKardex !== null) {
+    $tituloPagina = 'Stock ' . ($stockKardex['producto']['descripcion'] ?? '');
+    $miga = $opcion['nombre'];
+    $vistaContenido = __DIR__ . '/frontend/vistas/kardex_stock.php';
+} elseif ($productoKardex !== null) {
+    $tituloPagina = $productoKardex['producto']['descripcion'] ?? $opcion['nombre'];
+    $miga = $opcion['nombre'];
+    $vistaContenido = __DIR__ . '/frontend/vistas/kardex_producto.php';
+} elseif ($listadoProductosKardex !== null) {
+    $tituloPagina = $opcion['nombre'];
+    $miga = $opcion['nombre'];
+    $vistaContenido = __DIR__ . '/frontend/vistas/kardex_productos.php';
 } elseif ($listadoArticulos !== null) {
     $tituloPagina = $opcion['nombre'];
     $miga = $opcion['nombre'];
@@ -952,6 +1141,11 @@ if ($formularioDirecciones !== null) {
     $tituloPagina = $opcion['nombre'];
     $miga = $opcion['nombre'];
     $vistaContenido = __DIR__ . '/frontend/vistas/personas.php';
+} elseif (($opcion['tipo'] ?? '') === 'pedidos') {
+    $salasRestaurante = PedidosControlador::salas();
+    $tituloPagina = $opcion['nombre'];
+    $miga = $opcion['nombre'];
+    $vistaContenido = __DIR__ . '/frontend/vistas/toma_pedidos.php';
 } elseif (($opcion['tipo'] ?? '') === 'opcion') {
     $tituloPagina = $opcion['nombre'];
     $miga = $opcion['nombre'];

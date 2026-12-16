@@ -118,7 +118,7 @@ function contarTipCam($conexion, string $tipo, int $anio = 0, int $mes = 0): int
 function fechaDeTipCam(mixed $valor): string
 {
     if ($valor instanceof DateTimeInterface) {
-        return $valor->format('d/m/Y');
+        return $valor->format('d/m/y');
     }
 
     return trim((string) $valor);

@@ -22,6 +22,19 @@ function carpetaPublica(): string
     return $carpeta;
 }
 
+function guardarEnSesion(string $clave, $valor): void
+{
+    iniciarSesion();
+    if ($valor === null) {
+        unset($_SESSION[$clave]);
+    } else {
+        $_SESSION[$clave] = $valor;
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+}
+
 function iniciarSesion(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
@@ -143,14 +156,24 @@ function usuarioActual(bool $renovar = true): ?array
     if (!is_array($usuario)) {
         return null;
     }
-    $id = (int) ($usuario['id'] ?? 0);
-    $vigente = $id > 0 ? marcaSesionVigente($id) : '';
+    if (!array_key_exists('id', $usuario)) {
+        cerrarSesion();
+
+        return null;
+    }
+    $id = (int) $usuario['id'];
+    if ($id < 0) {
+        cerrarSesion();
+
+        return null;
+    }
+    $vigente = marcaSesionVigente($id);
     $marca = (string) ($_SESSION['marca'] ?? '');
-    if ($id > 0 && $marca === '') {
+    if ($marca === '') {
         $_SESSION['marca'] = $vigente;
         $marca = $vigente;
     }
-    if ($id <= 0 || $vigente === '' || !hash_equals($vigente, $marca)) {
+    if ($vigente === '' || !hash_equals($vigente, $marca)) {
         cerrarSesion();
 
         return null;
@@ -184,6 +207,7 @@ function recordarUsuario(array $fila): void
         'nombre' => trim((string) ($fila['vNombre'] ?? '')) !== ''
             ? (string) $fila['vNombre']
             : (string) $fila['vUsuario'],
+        'vendedor' => (int) ($fila['iCodPer'] ?? 0),
     ];
     $_SESSION['actividad'] = time();
     $_SESSION['marca'] = marcaSesionVigente((int) $fila['siCodUsu']);

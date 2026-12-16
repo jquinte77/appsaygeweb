@@ -36,7 +36,7 @@ class OpcionControlador
 
             $tipoDoc = (int) ($opcion['tipoDoc'] ?? 0);
             $esPersona = strcasecmp($opcion['ruta'], 'Registro/Persona') === 0 && $tipoDoc > 0;
-            $esUsuario = strcasecmp($opcion['ruta'], 'Registro/SGUsuario') === 0;
+            $esUsuario = $opcion['id'] === '0207' || strcasecmp($opcion['ruta'], 'Registro/SGUsuario') === 0;
             $tipo = 'opcion';
             if ($esPersona) {
                 $tipo = 'personas';
@@ -54,10 +54,14 @@ class OpcionControlador
                 $tipo = 'articulos';
             } elseif ($opcion['id'] === '030301' || $opcion['id'] === '030302') {
                 $tipo = 'almacen';
+            } elseif ($opcion['id'] === '0306' || strcasecmp($opcion['ruta'], 'Almacen/Kardex') === 0) {
+                $tipo = 'kardex';
             } elseif ($opcion['id'] === '0901') {
                 $tipo = 'series';
             } elseif ($opcion['id'] === '0801') {
                 $tipo = 'reportes';
+            } elseif (strcasecmp($opcion['ruta'], 'Restaurante/TomaPedidos') === 0) {
+                $tipo = 'pedidos';
             } elseif (opcionDeVenta($conexion, $opcion['id']) !== null) {
                 $tipo = 'ventas';
             } elseif (opcionDeCompra($conexion, $opcion['id']) !== null) {

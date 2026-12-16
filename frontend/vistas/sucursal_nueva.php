@@ -7,6 +7,7 @@ $esEdicion = $idSucursal >= 0;
 $volver = 'pagina.php?opcion=' . rawurlencode($opcionActual) . '&accion=sucursales&empresa=' . $empresaId;
 ?>
 <div class="container-fluid">
+    <?php require __DIR__ . '/parciales/errores_tecnicos.php'; ?>
     <div class="card card-outline card-primary ficha-compacta">
         <div class="card-header">
             <h3 class="card-title"><?= htmlspecialchars(($esEdicion ? 'Modificar sucursal' : 'Nueva sucursal') . ' de ' . ($formularioSucursal['empresa']['razon'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h3>

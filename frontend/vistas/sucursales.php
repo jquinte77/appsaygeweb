@@ -12,6 +12,7 @@ $hastaPagina = min($listadoSucursales['paginas'], $listadoSucursales['pagina'] +
             <?= htmlspecialchars($avisoSucursal, ENT_QUOTES, 'UTF-8') ?>
         </div>
     <?php endif; ?>
+    <?php require __DIR__ . '/parciales/errores_tecnicos.php'; ?>
     <div class="card">
         <div class="card-header">
             <h3 class="card-title d-flex align-items-center gap-2 mb-0">

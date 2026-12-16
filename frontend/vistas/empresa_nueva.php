@@ -9,7 +9,7 @@ $esEdicion = $idEmpresa >= 0;
         <div class="card-header">
             <h3 class="card-title"><?= htmlspecialchars(($esEdicion ? 'Modificar ' : 'Nuevo ') . ($opcion['nombre'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h3>
         </div>
-        <form method="post" action="pagina.php" autocomplete="off">
+        <form method="post" action="pagina.php" autocomplete="off" enctype="multipart/form-data">
             <input type="hidden" name="opcion" value="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="accion" value="<?= $esEdicion ? 'actualizar' : 'guardar' ?>">
             <?php if ($esEdicion): ?>
@@ -65,6 +65,21 @@ $esEdicion = $idEmpresa >= 0;
                             <input class="form-check-input" type="checkbox" id="activo" name="activo" value="1"<?= $datos['activo'] ? ' checked' : '' ?>>
                             <label class="form-check-label" for="activo">Activo</label>
                         </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="logo" class="form-label">Logo</label>
+                        <input class="form-control form-control-sm" type="file" id="logo" name="logo" accept="image/jpeg,image/png,image/gif,image/webp">
+                        <div class="form-text">JPG o PNG. Se imprime en el comprobante. El formato es el mismo para todas las empresas.</div>
+                        <?php $logoEmpresa = $esEdicion ? jpegDeLogoEmpresa($idEmpresa) : null; ?>
+                        <?php if ($logoEmpresa !== null): ?>
+                            <div class="d-flex align-items-center gap-3 mt-2">
+                                <img src="data:image/jpeg;base64,<?= base64_encode($logoEmpresa['datos']) ?>" alt="Logo de la empresa" style="max-height: 64px; max-width: 160px;">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" id="quitar-logo" name="quitar_logo" value="1">
+                                    <label class="form-check-label" for="quitar-logo">Quitar logo</label>
+                                </div>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <p id="consulta-aviso" class="text-body-secondary small mt-2 mb-0" role="status"></p>

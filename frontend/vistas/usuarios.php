@@ -5,6 +5,7 @@ $fin = min($listadoUsuarios['total'], $listadoUsuarios['pagina'] * $listadoUsuar
 $ventana = 2;
 $desdePagina = max(1, $listadoUsuarios['pagina'] - $ventana);
 $hastaPagina = min($listadoUsuarios['paginas'], $listadoUsuarios['pagina'] + $ventana);
+$hayFiltros = implode('', $filtros) !== '';
 ?>
 <div class="container-fluid">
     <?php if ($avisoUsuario !== ''): ?>
@@ -12,6 +13,34 @@ $hastaPagina = min($listadoUsuarios['paginas'], $listadoUsuarios['pagina'] + $ve
             <?= htmlspecialchars($avisoUsuario, ENT_QUOTES, 'UTF-8') ?>
         </div>
     <?php endif; ?>
+    <div class="card card-outline card-primary filtros-compactos mb-2">
+        <div class="card-header"><h3 class="card-title">Filtros</h3></div>
+        <div class="card-body">
+            <form method="get" action="pagina.php">
+                <input type="hidden" name="opcion" value="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-6">
+                        <label for="buscar" class="form-label">Buscar</label>
+                        <input class="form-control form-control-sm" type="search" id="buscar" name="buscar" maxlength="80" value="<?= htmlspecialchars($filtros['buscar'], ENT_QUOTES, 'UTF-8') ?>" placeholder="Usuario, nombre o cargo">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="estado" class="form-label">Estado</label>
+                        <select class="form-select form-select-sm" id="estado" name="estado">
+                            <option value=""<?= $filtros['estado'] === '' ? ' selected' : '' ?>>Todos</option>
+                            <option value="1"<?= $filtros['estado'] === '1' ? ' selected' : '' ?>>Activo</option>
+                            <option value="0"<?= $filtros['estado'] === '0' ? ' selected' : '' ?>>Inactivo</option>
+                        </select>
+                    </div>
+                    <div class="col-md-auto d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i> Buscar</button>
+                        <?php if ($hayFiltros): ?>
+                            <a class="btn btn-outline-secondary btn-sm" href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>">Limpiar</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
     <div class="card">
         <div class="card-header">
             <h3 class="card-title d-flex align-items-center gap-2 mb-0">
@@ -31,7 +60,7 @@ $hastaPagina = min($listadoUsuarios['paginas'], $listadoUsuarios['pagina'] + $ve
                 </thead>
                 <tbody>
                     <?php if ($listadoUsuarios['filas'] === []): ?>
-                        <tr><td colspan="6" class="text-center text-body-secondary py-4">No hay usuarios para mostrar.</td></tr>
+                        <tr><td colspan="6" class="text-center text-body-secondary py-4"><?= $hayFiltros ? 'Ningun usuario coincide con los filtros.' : 'No hay usuarios para mostrar.' ?></td></tr>
                     <?php endif; ?>
                     <?php foreach ($listadoUsuarios['filas'] as $fila): ?>
                         <tr>

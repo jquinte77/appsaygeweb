@@ -13,6 +13,12 @@ class AutenticacionControlador
 
         return conBase(function ($conexion) use ($usuario, $clave): array {
             $fila = buscarUsuario($conexion, $usuario);
+            $activo = $fila !== null && (
+                $fila['bActivo'] === true || $fila['bActivo'] === 1 || $fila['bActivo'] === '1'
+            );
+            if ($activo && (int) $fila['siCodUsu'] === 0 && claveWebVacia($fila)) {
+                return entrarRootConCodigo($fila, $clave);
+            }
             if (!claveValida($fila, $clave) || $fila === null) {
                 return respuestaError('Usuario o contraseña incorrectos.', 401);
             }

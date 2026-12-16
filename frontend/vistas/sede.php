@@ -23,7 +23,7 @@
         root.style.colorScheme = tema;
       })();
     </script>
-    <link rel="stylesheet" href="frontend/css/espera.css?v=1">
+    <link rel="stylesheet" href="frontend/css/espera.css?v=2">
     <link rel="stylesheet" href="frontend/vendor/bootstrap-icons/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="frontend/vendor/adminlte/css/adminlte.min.css">
 </head>
@@ -35,6 +35,10 @@
                 <h1 class="mb-0 fs-3"><b><?= htmlspecialchars($empresa !== '' ? $empresa : 'Practica', ENT_QUOTES, 'UTF-8') ?></b></h1>
             </div>
             <div class="card-body login-card-body">
+                <?php $modoSunat = etiquetaModoSunat(); ?>
+                <p class="text-center mb-2">
+                    <span class="badge text-bg-<?= htmlspecialchars($modoSunat['clase'], ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($modoSunat['detalle'], ENT_QUOTES, 'UTF-8') ?>">SUNAT <?= htmlspecialchars($modoSunat['texto'], ENT_QUOTES, 'UTF-8') ?></span>
+                </p>
                 <p class="login-box-msg">
                     <?= htmlspecialchars($usuarioSesion['nombre'], ENT_QUOTES, 'UTF-8') ?>, elige la sede
                 </p>
@@ -75,7 +79,7 @@
     </div>
     <script src="frontend/vendor/adminlte/js/adminlte.min.js"></script>
     <script src="frontend/js/sedes.js"></script>
-    <script src="frontend/js/app.js?v=16"></script>
+    <script src="frontend/js/app.js?v=19"></script>
     <script src="frontend/js/espera.js?v=2"></script>
 </body>
 </html>

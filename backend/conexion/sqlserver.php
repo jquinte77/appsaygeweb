@@ -20,6 +20,14 @@ function conectarSqlServer(): array
         ];
     }
 
+    if (!function_exists('sqlsrv_connect')) {
+        return [
+            'ok' => false,
+            'mensaje' => 'Falta la extension sqlsrv de PHP. Reinicia Apache en XAMPP para cargarla.',
+            'conexion' => null,
+        ];
+    }
+
     $conexion = sqlsrv_connect($config['servidor'], [
         'Database' => $config['base'],
         'UID' => $config['usuario'],

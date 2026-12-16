@@ -35,7 +35,7 @@
         root.style.colorScheme = tema;
       })();
     </script>
-    <link rel="stylesheet" href="frontend/css/espera.css?v=1">
+    <link rel="stylesheet" href="frontend/css/espera.css?v=2">
     <link rel="stylesheet" href="frontend/vendor/overlayscrollbars/overlayscrollbars.min.css">
     <link rel="stylesheet" href="frontend/vendor/bootstrap-icons/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="frontend/vendor/adminlte/css/adminlte.min.css">
@@ -52,7 +52,12 @@
         .app-main .app-content-header {
             padding: 0.2rem 0.5rem;
         }
-        .app-main .app-content-header h1 {
+        .app-main .app-content-header h1,
+        .app-content .card-title,
+        .app-content h4,
+        .app-content h4.fs-6 {
+            font-size: 0.95rem !important;
+            font-weight: 600;
             line-height: 1.1;
         }
         .app-main .app-content-header .breadcrumb {
@@ -72,7 +77,10 @@
             padding: 0.45rem 0.75rem;
         }
         .filtros-compactos .form-label,
-        .ficha-compacta .titulo-nuevo {
+        .ficha-compacta .titulo-nuevo,
+        .titulo-seccion,
+        .app-main .app-content-header h1.titulo-seccion,
+        .ficha-compacta .card-title.titulo-seccion {
             font-size: 0.95rem;
             font-weight: 600;
             line-height: 1.1;
@@ -85,6 +93,9 @@
         .app-content input.form-control:not([type="password"]):not([type="hidden"]),
         .app-content textarea.form-control {
             text-transform: uppercase;
+        }
+        .app-content input.clave-oculta {
+            text-transform: none !important;
         }
         .filtros-compactos .row,
         .ficha-compacta .row {
@@ -106,6 +117,19 @@
         .filtros-compactos .filtro-fecha + .filtro-fecha .fecha-panel {
             left: auto;
             right: 0;
+        }
+        .ficha-compacta .fecha-campo {
+            width: calc(10ch + 2.2rem);
+            max-width: 100%;
+        }
+        .ficha-compacta .fecha-campo .form-control {
+            min-width: 0;
+            padding-left: 0.35rem;
+            padding-right: 0.35rem;
+        }
+        .ficha-compacta .fecha-campo .btn {
+            padding-left: 0.4rem;
+            padding-right: 0.4rem;
         }
         .fecha-campo { position: relative; }
         .fecha-panel {
@@ -254,6 +278,10 @@
                     </li>
                 </ul>
                 <ul class="navbar-nav ms-auto">
+                    <?php $modoSunat = etiquetaModoSunat(); ?>
+                    <li class="nav-item d-flex align-items-center">
+                        <span class="badge text-bg-<?= htmlspecialchars($modoSunat['clase'], ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($modoSunat['detalle'], ENT_QUOTES, 'UTF-8') ?>">SUNAT <?= htmlspecialchars($modoSunat['texto'], ENT_QUOTES, 'UTF-8') ?></span>
+                    </li>
                     <li class="nav-item dropdown user-menu">
                         <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
                             <i class="bi bi-person-circle me-1"></i>
@@ -349,7 +377,7 @@
                     <div class="row">
                         <div class="col-sm-6">
                             <?php if ($tituloPagina !== ''): ?>
-                                <h1 class="mb-0 fs-3" id="titulo-pagina"><?= htmlspecialchars($tituloPagina, ENT_QUOTES, 'UTF-8') ?></h1>
+                                <h1 class="mb-0" id="titulo-pagina"><?= htmlspecialchars($tituloPagina, ENT_QUOTES, 'UTF-8') ?></h1>
                             <?php endif; ?>
                         </div>
                         <div class="col-sm-6">
@@ -420,7 +448,7 @@
         }
       });
     </script>
-    <script src="frontend/js/app.js?v=16"></script>
+    <script src="frontend/js/app.js?v=20"></script>
     <script src="frontend/js/espera.js?v=2"></script>
     <script src="frontend/js/fecha.js?v=2"></script>
 </body>

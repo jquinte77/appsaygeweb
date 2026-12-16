@@ -1,1 +1,7 @@
 backend/config/database.local.php
+backend/config/correo.local.php
+backend/registros/errores.log
+backend/config/impresora.json
+comprobantes/
+logos/*
+!logos/.htaccess

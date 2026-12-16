@@ -544,7 +544,7 @@ function textoDeCelda($valor): string
         return '';
     }
     if ($valor instanceof DateTime) {
-        return $valor->format('H:i:s') === '00:00:00' ? $valor->format('d/m/Y') : $valor->format('d/m/Y H:i');
+        return $valor->format('H:i:s') === '00:00:00' ? $valor->format('d/m/y') : $valor->format('d/m/y H:i');
     }
     if (is_bool($valor)) {
         return $valor ? '1' : '0';

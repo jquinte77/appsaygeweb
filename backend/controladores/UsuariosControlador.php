@@ -2,13 +2,21 @@
 
 class UsuariosControlador
 {
-    public static function listar(array $consulta): array
+    public static function listar(array $consulta, int $usuarioId): array
     {
-        return conBase(function ($conexion) use ($consulta): array {
+        $esRoot = $usuarioId === 0;
+
+        return conBase(function ($conexion) use ($consulta, $esRoot): array {
             if (opcionDeUsuario($conexion, (string) ($consulta['opcion'] ?? '')) === null) {
                 return respuestaError('Esta opcion no corresponde a usuarios.', 404);
             }
-            $listado = listarUsuarios($conexion, (int) ($consulta['pagina'] ?? 1), filtrosDeUsuarios($consulta));
+            $listado = listarUsuarios(
+                $conexion,
+                (int) ($consulta['pagina'] ?? 1),
+                filtrosDeUsuarios($consulta),
+                40,
+                $esRoot
+            );
 
             return respuestaOk([
                 'filas' => array_map([self::class, 'filaDeListado'], $listado['filas']),

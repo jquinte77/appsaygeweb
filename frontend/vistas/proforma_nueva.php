@@ -7,11 +7,13 @@ $operaciones = $formularioProforma['operaciones'] ?? [];
 $sucursalSerie = (int) ($formularioProforma['sucursalId'] ?? ($sedeSesion['id'] ?? 0));
 $claseSerie = (int) ($formularioProforma['clase'] ?? 0);
 $tipoSerie = (int) ($formularioProforma['tipo'] ?? 0);
+$esVenta = ($opcion['tipo'] ?? '') === 'ventas';
 $regresoDocumento = 'pagina.php?opcion=' . rawurlencode($opcionActual) . '&accion=nuevo';
 $correlativo = '';
 foreach ($series as $item) {
     if ($item['serie'] === ($datos['serie'] ?? '')) {
-        $correlativo = (string) (int) $item['correlativo'];
+        $numeroSerie = (int) $item['correlativo'];
+        $correlativo = (string) ($esVenta ? $numeroSerie + 1 : $numeroSerie);
         break;
     }
 }
@@ -21,6 +23,12 @@ foreach ($series as $item) {
         <div class="card-header">
             <h3 class="card-title titulo-nuevo">Nuevo <?= htmlspecialchars($opcion['nombre'] ?? 'Proforma', ENT_QUOTES, 'UTF-8') ?></h3>
         </div>
+        <?php if ($esVenta): ?>
+        <form method="post" action="pagina.php" id="form-venta" data-documento="1">
+            <input type="hidden" name="opcion" value="<?= htmlspecialchars($opcionActual, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="accion" value="grabar">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars(tokenFormulario(), ENT_QUOTES, 'UTF-8') ?>">
+        <?php endif; ?>
         <div class="card-body">
             <?php if ($errores !== []): ?>
                 <div class="alert alert-danger py-2 d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
@@ -56,7 +64,8 @@ foreach ($series as $item) {
                     <label class="form-label" for="serie">Serie</label>
                     <select class="form-select form-select-sm" id="serie">
                         <?php foreach ($series as $item): ?>
-                            <option value="<?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?>" data-correlativo="<?= (int) $item['correlativo'] ?>" data-movimiento="<?= (int) $item['movimiento'] ?>"<?= $item['serie'] === ($datos['serie'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php $numeroVisible = (int) $item['correlativo'] + ($esVenta ? 1 : 0); ?>
+                            <option value="<?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?>" data-correlativo="<?= $numeroVisible ?>" data-movimiento="<?= (int) $item['movimiento'] ?>"<?= $item['serie'] === ($datos['serie'] ?? '') ? ' selected' : '' ?>><?= htmlspecialchars($item['serie'], ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -130,12 +139,18 @@ foreach ($series as $item) {
                 'moneda' => '',
                 'tipoIgv' => '',
             ];
+            $cuerpoTasaIgv = (float) ($formularioProforma['tasaIgv'] ?? 18);
             require __DIR__ . '/cuerpo_documento.php';
             ?>
-        </div>
-        <div class="card-footer">
+        <div class="card-footer d-flex gap-2">
             <a class="btn btn-outline-secondary btn-sm" data-volver href="pagina.php?opcion=<?= rawurlencode($opcionActual) ?>">Volver<kbd>Esc</kbd></a>
+            <?php if ($esVenta): ?>
+                <button type="submit" class="btn btn-primary btn-sm" data-grabar<?= $series === [] ? ' disabled' : '' ?>><i class="bi bi-check-lg"></i> Grabar<kbd>F2</kbd></button>
+            <?php endif; ?>
         </div>
+        <?php if ($esVenta): ?>
+        </form>
+        <?php endif; ?>
     </div>
 </div>
 <script>
@@ -255,4 +270,100 @@ foreach ($series as $item) {
         consultarRuc(true);
     }
 })();
+<?php if ($esVenta): ?>
+(function () {
+    var formulario = document.getElementById("form-venta");
+    var boton = formulario ? formulario.querySelector("[data-grabar]") : null;
+    if (!formulario || !boton) {
+        return;
+    }
+    var enviando = false;
+    function numeroDeCelda(texto) {
+        return String(texto || "").replace(/\s+/g, "");
+    }
+    function lineasDelDocumento() {
+        var tabla = document.getElementById("cuerpo-documento");
+        var lineas = [];
+        if (!tabla) {
+            return lineas;
+        }
+        Array.prototype.forEach.call(tabla.querySelectorAll("tbody tr"), function (fila) {
+            var celdas = fila.children;
+            var unidad = celdas[4];
+            if (!unidad) {
+                return;
+            }
+            var articulo = parseInt(unidad.getAttribute("data-articulo") || "0", 10);
+            var cantidad = numeroDeCelda(celdas[5] ? celdas[5].textContent : "");
+            var precio = numeroDeCelda(celdas[6] ? celdas[6].textContent : "");
+            if (!articulo && (cantidad === "" || cantidad === "0" || cantidad === "0.000")) {
+                return;
+            }
+            var gratis = celdas[8] && celdas[8].getAttribute("data-gratis") === "1";
+            lineas.push({
+                articulo: articulo,
+                unidad: parseInt(unidad.getAttribute("data-unidad") || "0", 10),
+                cantidad: cantidad,
+                precio: precio,
+                gratis: gratis ? 1 : 0,
+                referencia: celdas[9] ? (celdas[9].getAttribute("data-texto") || "") : "",
+                observacion: celdas[10] ? (celdas[10].getAttribute("data-texto") || "") : ""
+            });
+        });
+        return lineas;
+    }
+    formulario.addEventListener("submit", function (evento) {
+        evento.preventDefault();
+        if (enviando || boton.disabled) {
+            return;
+        }
+        var aviso = document.getElementById("cuerpo-aviso");
+        var serie = document.getElementById("serie");
+        var opcionSerie = serie ? serie.options[serie.selectedIndex] : null;
+        var ruc = document.getElementById("ruc-cliente");
+        var datos = {
+            csrf: (formulario.querySelector("[name='csrf']") || {}).value || "",
+            serie: serie ? serie.value : "",
+            movimiento: opcionSerie ? parseInt(opcionSerie.getAttribute("data-movimiento") || "0", 10) : 0,
+            fecha: (document.getElementById("fecha") || {}).value || "",
+            condicion: (document.getElementById("condicion") || {}).value || "",
+            dias: (document.getElementById("dias") || {}).value || "0",
+            operacion: (document.getElementById("tipo-operacion") || {}).value || "",
+            ruc: ruc ? ruc.value : "",
+            lineas: lineasDelDocumento()
+        };
+        if (aviso) {
+            aviso.textContent = "";
+        }
+        enviando = true;
+        boton.disabled = true;
+        fetch("pagina.php?opcion=" + encodeURIComponent(formulario.opcion.value) + "&accion=grabar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify(datos)
+        })
+            .then(function (respuesta) { return respuesta.json(); })
+            .then(function (resultado) {
+                if (!resultado.ok) {
+                    if (aviso) {
+                        aviso.textContent = resultado.mensaje || "No se pudo grabar el documento.";
+                    }
+                    boton.disabled = false;
+                    enviando = false;
+                    return;
+                }
+                window.location.href = "pagina.php?opcion=" + encodeURIComponent(formulario.opcion.value)
+                    + "&accion=ver&id=" + encodeURIComponent(resultado.id || "");
+            })
+            .catch(function () {
+                if (aviso) {
+                    aviso.textContent = "No se pudo grabar el documento.";
+                }
+                boton.disabled = false;
+                enviando = false;
+            });
+    });
+})();
+<?php endif; ?>
 </script>

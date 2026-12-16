@@ -29,6 +29,7 @@ function iconoMenu(array $nodo, int $nivel, bool $tieneHijos): string
             '08' => 'bi-bar-chart-line',
             '09' => 'bi-gear',
             '10' => 'bi-tools',
+            '11' => 'bi-cup-hot',
             default => 'bi-grid',
         };
     }

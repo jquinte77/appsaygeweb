@@ -5,7 +5,11 @@ $fin = min($listado['total'], $listado['pagina'] * $listado['porPagina']);
 $ventana = 2;
 $desdePagina = max(1, $listado['pagina'] - $ventana);
 $hastaPagina = min($listado['paginas'], $listado['pagina'] + $ventana);
-$hayFiltros = implode('', $filtros) !== '';
+$hayFiltros = $filtros['buscar'] !== ''
+    || $filtros['documento'] !== ''
+    || $filtros['correo'] !== ''
+    || $filtros['telefono'] !== ''
+    || $filtros['estado'] !== '1';
 ?>
 <div class="container-fluid">
     <?php if ($avisoPersona !== ''): ?>

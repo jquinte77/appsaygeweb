@@ -67,6 +67,13 @@ class EmpresasControlador
         $esNuevo = $id < 0;
         $datos = datosDeEmpresa($entrada, $esNuevo);
         $errores = validarEmpresa($datos);
+        $logo = logoDesdeArchivo(
+            isset($_FILES['logo']) && is_array($_FILES['logo']) ? $_FILES['logo'] : null,
+            isset($entrada['quitar_logo'])
+        );
+        if (!$logo['ok']) {
+            $errores[] = (string) $logo['mensaje'];
+        }
         if ($errores !== []) {
             return [
                 'codigo' => 422,
@@ -74,7 +81,7 @@ class EmpresasControlador
             ];
         }
 
-        return conBase(function ($conexion) use ($datos, $id, $entrada, $esNuevo): array {
+        return conBase(function ($conexion) use ($datos, $id, $entrada, $esNuevo, $logo): array {
             if (opcionDeEmpresa($conexion, (string) ($entrada['opcion'] ?? '')) === null) {
                 return respuestaError('Esta opcion no corresponde a empresas.', 404);
             }
@@ -83,6 +90,11 @@ class EmpresasControlador
                 : modificarEmpresa($conexion, $id, $datos);
             if (!$guardado['ok']) {
                 return respuestaError($guardado['mensaje'], 400);
+            }
+            if ($logo['accion'] === 'guardar') {
+                guardarLogoEmpresa((int) $guardado['id'], (string) $logo['jpeg']);
+            } elseif ($logo['accion'] === 'quitar') {
+                quitarLogoEmpresa((int) $guardado['id']);
             }
 
             $verbo = $esNuevo ? 'registro' : 'actualizo';

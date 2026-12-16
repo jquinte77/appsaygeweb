@@ -170,22 +170,45 @@ function pdfEscapar(string $texto): string
     return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $texto);
 }
 
-function pdfEnsamblar(array $paginas, float $ancho, float $alto): string
+function pdfEnsamblar(array $paginas, float $ancho, float $alto, array $imagenes = []): string
 {
     $objetos = [];
     $objetos[1] = '<< /Type /Catalog /Pages 2 0 R >>';
     $objetos[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    $objetos[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+
+    $xobjetos = '';
+    $numero = 5;
+    foreach ($imagenes as $imagen) {
+        $nombre = preg_replace('/[^A-Za-z0-9]/', '', (string) ($imagen['nombre'] ?? '')) ?? '';
+        $datos = (string) ($imagen['datos'] ?? '');
+        if ($nombre === '' || $datos === '') {
+            continue;
+        }
+        $filtro = preg_replace('/[^A-Za-z0-9]/', '', (string) ($imagen['filtro'] ?? '')) ?? '';
+        $espacio = preg_replace('/[^A-Za-z0-9]/', '', (string) ($imagen['espacio'] ?? 'DeviceRGB')) ?? 'DeviceRGB';
+        $xobjetos .= '/' . $nombre . ' ' . $numero . ' 0 R ';
+        $objetos[$numero] = '<< /Type /XObject /Subtype /Image /Width ' . (int) $imagen['ancho']
+            . ' /Height ' . (int) $imagen['alto']
+            . ' /ColorSpace /' . $espacio
+            . ' /BitsPerComponent ' . (int) ($imagen['bits'] ?? 8)
+            . ($filtro !== '' ? ' /Filter /' . $filtro : '')
+            . ' /Length ' . strlen($datos) . " >>\nstream\n" . $datos . "\nendstream";
+        $numero++;
+    }
+    $recursos = '/Resources << /Font << /F1 3 0 R /F2 4 0 R >>'
+        . ($xobjetos !== '' ? ' /XObject << ' . $xobjetos . '>>' : '')
+        . ' >>';
 
     $kids = [];
-    $numero = 4;
     foreach ($paginas as $contenido) {
         $pagina = $numero;
         $flujo = $numero + 1;
         $kids[] = $pagina . ' 0 R';
         $objetos[$pagina] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '
             . sprintf('%.2F %.2F', $ancho, $alto)
-            . "] /Contents {$flujo} 0 R /Resources << /Font << /F1 3 0 R >> >> >>";
-        $objetos[$flujo] = "<< /Length " . strlen($contenido) . " >>\nstream\n" . $contenido . "endstream";
+            . "] /Contents {$flujo} 0 R {$recursos} >>";
+        $objetos[$flujo] = '<< /Length ' . strlen($contenido) . " >>\nstream\n" . $contenido . "endstream";
         $numero += 2;
     }
     $objetos[2] = '<< /Type /Pages /Count ' . count($paginas) . ' /Kids [' . implode(' ', $kids) . '] >>';
